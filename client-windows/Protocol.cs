@@ -375,17 +375,50 @@ namespace MalasBangun
             int port = uri.Port > 0 ? uri.Port : (isSecure ? 443 : 80);
             string pathAndQuery = string.IsNullOrEmpty(uri.PathAndQuery) ? "/ws" : uri.PathAndQuery;
 
-            _tcp = new TcpClient();
-            _tcp.NoDelay = true;
-            IAsyncResult ar = _tcp.BeginConnect(uri.Host, port, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(5000, false))
+            // Resolve IPv4 addresses first (avoids IPv6 blackholes on Indonesian ISPs) and allow 15s timeout
+            IPAddress[] allAddrs = Dns.GetHostAddresses(uri.Host);
+            List<IPAddress> ordered = new List<IPAddress>();
+            for (int i = 0; i < allAddrs.Length; i++)
+                if (allAddrs[i].AddressFamily == AddressFamily.InterNetwork) ordered.Add(allAddrs[i]);
+            for (int i = 0; i < allAddrs.Length; i++)
+                if (allAddrs[i].AddressFamily != AddressFamily.InterNetwork) ordered.Add(allAddrs[i]);
+
+            Exception lastErr = null;
+            TcpClient connectedTcp = null;
+            int perAddrTimeoutMs = ordered.Count > 1 ? 6000 : 15000;
+
+            for (int i = 0; i < ordered.Count; i++)
             {
-                _tcp.Close();
-                throw new TimeoutException("Tidak dapat menghubungi server dalam 5 detik.");
+                TcpClient candidate = new TcpClient(ordered[i].AddressFamily);
+                candidate.NoDelay = true;
+                try
+                {
+                    IAsyncResult ar = candidate.BeginConnect(ordered[i], port, null, null);
+                    if (ar.AsyncWaitHandle.WaitOne(perAddrTimeoutMs, false))
+                    {
+                        candidate.EndConnect(ar);
+                        connectedTcp = candidate;
+                        break;
+                    }
+                    candidate.Close();
+                    lastErr = new TimeoutException("Server lambat merespons (" + ordered[i].ToString() + ").");
+                }
+                catch (Exception ex)
+                {
+                    try { candidate.Close(); } catch { }
+                    lastErr = ex;
+                }
             }
-            _tcp.EndConnect(ar);
+
+            if (connectedTcp == null)
+            {
+                throw lastErr ?? new TimeoutException("Tidak dapat menghubungi server dalam 15 detik.");
+            }
+            _tcp = connectedTcp;
 
             Stream baseStream = _tcp.GetStream();
+            baseStream.ReadTimeout = 15000;
+            baseStream.WriteTimeout = 15000;
             if (isSecure)
             {
                 SslStream ssl = new SslStream(baseStream, false);
@@ -421,6 +454,14 @@ namespace MalasBangun
             {
                 throw new Exception("Server menolak koneksi WebSocket.");
             }
+
+            // Clear handshake timeouts once WebSocket is open for long-lived idle sessions
+            try
+            {
+                baseStream.ReadTimeout = Timeout.Infinite;
+                baseStream.WriteTimeout = 15000;
+            }
+            catch { }
 
             _connected = true;
 

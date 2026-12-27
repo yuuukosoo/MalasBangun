@@ -388,11 +388,12 @@ namespace MalasBangun
                     _captureThread.IsBackground = true;
                     _captureThread.Start();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    string reason = ex.Message;
                     UiInvoke(delegate()
                     {
-                        StopSharing("Belum berhasil tersambung. Pastikan koneksi Wi-Fi atau Internet aktif, lalu coba tekan lagi.");
+                        StopSharing("Belum berhasil tersambung (" + reason + "). Pastikan Wi-Fi atau Internet aktif lalu coba lagi.");
                     });
                 }
             });
