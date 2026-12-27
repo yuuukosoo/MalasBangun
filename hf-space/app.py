@@ -210,9 +210,19 @@ def register_relay_routes(fastapi_app: FastAPI) -> None:
                         {"type": "helper_joined", "helperName": helper_name},
                     )
 
-                elif msg_type in ("mouse", "key", "combo", "pointer", "quality"):
+                elif msg_type in ("mouse", "key", "combo", "pointer", "quality", "fs_list", "fs_pull"):
                     if role == "controller" and room_code and room_code in rooms:
                         await safe_send_json(rooms[room_code].host_ws, msg)
+
+                elif msg_type == "fs_list_result":
+                    if role == "host" and room_code and room_code in rooms:
+                        await safe_send_json(rooms[room_code].controller_ws, msg)
+
+                elif msg_type in ("file_start", "file_chunk", "file_end", "file_ack"):
+                    if room_code and room_code in rooms:
+                        room = rooms[room_code]
+                        target = room.host_ws if role == "controller" else room.controller_ws
+                        await safe_send_json(target, msg)
 
                 elif msg_type == "ping":
                     if role == "controller" and room_code and room_code in rooms:

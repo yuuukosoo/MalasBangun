@@ -33,6 +33,7 @@ $files = @(
     (Join-Path $PSScriptRoot "Protocol.cs"),
     (Join-Path $PSScriptRoot "NativeHelpers.cs"),
     (Join-Path $PSScriptRoot "UiControls.cs"),
+    (Join-Path $PSScriptRoot "FileTransfer.cs"),
     (Join-Path $PSScriptRoot "HelpSeekerView.cs"),
     (Join-Path $PSScriptRoot "HelperView.cs"),
     (Join-Path $PSScriptRoot "Program.cs")

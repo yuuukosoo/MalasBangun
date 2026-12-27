@@ -337,11 +337,33 @@ wss.on('connection', (ws, req) => {
       case 'key':
       case 'combo':
       case 'pointer':
-      case 'quality': {
+      case 'quality':
+      case 'fs_list':
+      case 'fs_pull': {
         if (ws.role !== 'controller' || !ws.roomCode) return;
         const room = rooms.get(ws.roomCode);
         if (!room || !room.hostWs) return;
         safeSendJson(room.hostWs, msg);
+        break;
+      }
+
+      case 'fs_list_result': {
+        if (ws.role !== 'host' || !ws.roomCode) return;
+        const room = rooms.get(ws.roomCode);
+        if (!room || !room.controllerWs) return;
+        safeSendJson(room.controllerWs, msg);
+        break;
+      }
+
+      case 'file_start':
+      case 'file_chunk':
+      case 'file_end':
+      case 'file_ack': {
+        if (!ws.roomCode) return;
+        const room = rooms.get(ws.roomCode);
+        if (!room) return;
+        const target = ws.role === 'controller' ? room.hostWs : room.controllerWs;
+        if (target) safeSendJson(target, msg);
         break;
       }
 

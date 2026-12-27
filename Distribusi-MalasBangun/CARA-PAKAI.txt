@@ -47,6 +47,20 @@ Untuk berhenti kapan saja:
   tombol ESC di keyboard.
 
 -------------------------------------------------------------
+FITUR TRANSFER FILE 2 ARAH (KIRIM & AMBIL FILE)
+-------------------------------------------------------------
+Saat sesi bantuan sudah tersambung:
+1. Mengambil file dari laptop Klien ke laptop Pembantu:
+   - Klik tombol "Ambil File" di bagian atas jendela layar.
+   - Cari folder & file yang ingin diedit, lalu klik
+     "Ambil File Ini" (tersimpan di Downloads\MalasBangun).
+2. Mengirim file hasil edit dari Pembantu ke laptop Klien:
+   - Klik tombol "Kirim File", lalu pilih file (maks 50 MB).
+   - File otomatis tersimpan di Desktop\File dari MalasBangun
+     pada laptop Klien, dan tombol "Buka Folder File Masuk"
+     akan muncul di layar Klien.
+
+-------------------------------------------------------------
 CATATAN PENTING SAAT PERTAMA KALI MEMBUKA DI WINDOWS
 -------------------------------------------------------------
 1. Jika muncul kotak biru "Windows protected your PC"

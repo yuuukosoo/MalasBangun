@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -28,6 +29,8 @@ namespace MalasBangun
 
         private SimpleWebSocketClient _ws;
         private PointerOverlayForm _pointerOverlay;
+        private FileTransferEngine _fileEngine;
+        private ShadcnButton _btnOpenFiles;
         private Thread _captureThread;
         private string _activeRawCode = "";
         private volatile bool _isSharing;
@@ -52,6 +55,24 @@ namespace MalasBangun
             this.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
 
             _pointerOverlay = new PointerOverlayForm();
+            _fileEngine = new FileTransferEngine();
+            _fileEngine.OnProgress += delegate(string label, int done, int total)
+            {
+                int pct = total > 0 ? (int)Math.Round(done * 100.0 / total) : 0;
+                UiInvoke(delegate()
+                {
+                    _lblConnectionMode.Text = label + " (" + pct + "%)";
+                });
+            };
+            _fileEngine.OnFileReceived += delegate(string fileName, string savedPath)
+            {
+                UiInvoke(delegate()
+                {
+                    _lblGuidance.Text = "File \"" + fileName + "\" berhasil diterima dan disimpan di Desktop\\File dari MalasBangun.";
+                    _lblConnectionMode.Text = "File masuk: " + fileName;
+                    if (_btnOpenFiles != null) _btnOpenFiles.Visible = true;
+                });
+            };
 
             BuildUI();
 
@@ -66,6 +87,7 @@ namespace MalasBangun
             this.FormClosing += delegate
             {
                 StopSharing("");
+                try { _fileEngine.Dispose(); } catch { }
                 try { _pointerOverlay.Close(); } catch { }
             };
         }
@@ -246,9 +268,23 @@ namespace MalasBangun
             lblEscHint.ForeColor = ThemePalette.Muted;
             lblEscHint.BackColor = ThemePalette.Surface;
             lblEscHint.TextAlign = ContentAlignment.MiddleCenter;
-            lblEscHint.Location = new Point(innerPad, 370);
-            lblEscHint.Size = new Size(innerW, 38);
+            lblEscHint.Location = new Point(innerPad, 368);
+            lblEscHint.Size = new Size(innerW, 24);
             mainCard.Controls.Add(lblEscHint);
+
+            _btnOpenFiles = new ShadcnButton();
+            _btnOpenFiles.Text = "Buka Folder File Masuk";
+            _btnOpenFiles.Variant = ButtonVariant.Secondary;
+            _btnOpenFiles.CornerRadius = 8;
+            _btnOpenFiles.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            _btnOpenFiles.Visible = false;
+            _btnOpenFiles.Location = new Point((contentW - 210) / 2, 392);
+            _btnOpenFiles.Size = new Size(210, 32);
+            _btnOpenFiles.Click += delegate
+            {
+                try { Process.Start("explorer.exe", FileTransferEngine.GetDefaultHostReceiveFolder()); } catch { }
+            };
+            mainCard.Controls.Add(_btnOpenFiles);
 
             this.Controls.Add(mainCard);
         }
@@ -456,6 +492,24 @@ namespace MalasBangun
                 {
                     _ws.SendText("{\"type\":\"pong\",\"t\":" + t.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "}");
                 }
+            }
+            else if (type == "fs_list")
+            {
+                if (!_hasHelper || _ws == null || !_ws.IsConnected) return;
+                string reqPath = MiniJson.GetString(msg, "path", "DESKTOP");
+                string listJson = FileTransferEngine.BuildDirectoryListJson(reqPath);
+                _ws.SendText(listJson);
+            }
+            else if (type == "fs_pull")
+            {
+                if (!_hasHelper || _ws == null || !_ws.IsConnected) return;
+                string pullPath = MiniJson.GetString(msg, "path", "");
+                _fileEngine.SendFileAsync(_ws, pullPath);
+            }
+            else if (type == "file_start" || type == "file_chunk" || type == "file_end" || type == "file_ack")
+            {
+                if (!_hasHelper) return;
+                _fileEngine.HandleProtocolMessage(_ws, msg, FileTransferEngine.GetDefaultHostReceiveFolder());
             }
         }
 

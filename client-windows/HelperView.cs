@@ -154,6 +154,8 @@ namespace MalasBangun
         private ComboBox _cmbQuality;
         private Label _lblTelemetry;
         private Label _lblActionHint;
+        private FileTransferEngine _fileEngine;
+        private RemoteFileBrowserDialog _fileBrowser;
 
         private bool _pointerMode;
         private long _lastMoveTick;
@@ -181,6 +183,43 @@ namespace MalasBangun
             this.Font = new Font("Segoe UI", 9.8f, FontStyle.Regular);
 
             BuildUI(fmtCode);
+
+            _fileEngine = new FileTransferEngine();
+            _fileEngine.OnProgress += delegate(string label, int done, int total)
+            {
+                int pct = total > 0 ? (int)Math.Round(done * 100.0 / total) : 0;
+                string txt = label + " (" + pct + "%)...";
+                if (!this.IsDisposed)
+                {
+                    this.BeginInvoke((Action)delegate
+                    {
+                        _lblActionHint.Text = txt;
+                        if (_fileBrowser != null && !_fileBrowser.IsDisposed) _fileBrowser.SetTransferStatus(txt);
+                    });
+                }
+            };
+            _fileEngine.OnSendCompleted += delegate(string fileName, bool ok, string detail)
+            {
+                string txt = ok
+                    ? ("File \"" + fileName + "\" berhasil dikirim. " + detail)
+                    : detail;
+                if (!this.IsDisposed)
+                {
+                    this.BeginInvoke((Action)delegate { _lblActionHint.Text = txt; });
+                }
+            };
+            _fileEngine.OnFileReceived += delegate(string fileName, string savedPath)
+            {
+                string txt = "File \"" + fileName + "\" berhasil diambil ke: " + savedPath;
+                if (!this.IsDisposed)
+                {
+                    this.BeginInvoke((Action)delegate
+                    {
+                        _lblActionHint.Text = txt;
+                        if (_fileBrowser != null && !_fileBrowser.IsDisposed) _fileBrowser.SetTransferStatus(txt);
+                    });
+                }
+            };
 
             _statsTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             _statsTimer.Tick += delegate
@@ -210,6 +249,8 @@ namespace MalasBangun
             {
                 _statsTimer.Stop();
                 _pingTimer.Stop();
+                try { if (_fileBrowser != null && !_fileBrowser.IsDisposed) _fileBrowser.Close(); } catch { }
+                try { if (_fileEngine != null) _fileEngine.Dispose(); } catch { }
                 Action cb = SessionClosedByUser;
                 if (cb != null) cb();
             };
@@ -296,11 +337,11 @@ namespace MalasBangun
             btnEnd.Click += delegate { this.Close(); };
             topPanel.Controls.Add(btnEnd);
 
-            // Row 2: Compact Neutral Quick Keys Strip
+            // Row 2: Compact Neutral Quick Keys + File Transfer Buttons
             FlowLayoutPanel quickFlow = new FlowLayoutPanel();
             quickFlow.BackColor = ThemePalette.Surface;
             quickFlow.Location = new Point(16, 66);
-            quickFlow.Size = new Size(1090, 38);
+            quickFlow.Size = new Size(810, 38);
             quickFlow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             quickFlow.WrapContents = false;
 
@@ -311,6 +352,28 @@ namespace MalasBangun
             AddQuickComboButton(quickFlow, "Ganti Jendela (Alt+Tab)", new int[] { 0x12, 0x09 });
             AddQuickComboButton(quickFlow, "Desktop (Win+D)", new int[] { 0x5B, 0x44 });
             topPanel.Controls.Add(quickFlow);
+
+            ShadcnButton btnPullFile = new ShadcnButton();
+            btnPullFile.Text = "Ambil File";
+            btnPullFile.Variant = ButtonVariant.Outline;
+            btnPullFile.CornerRadius = 8;
+            btnPullFile.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            btnPullFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnPullFile.Size = new Size(112, 34);
+            btnPullFile.Location = new Point(topPanel.Width - 252, 66);
+            btnPullFile.Click += delegate { OpenRemoteFileBrowser(); };
+            topPanel.Controls.Add(btnPullFile);
+
+            ShadcnButton btnSendFile = new ShadcnButton();
+            btnSendFile.Text = "Kirim File";
+            btnSendFile.Variant = ButtonVariant.Primary;
+            btnSendFile.CornerRadius = 8;
+            btnSendFile.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            btnSendFile.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnSendFile.Size = new Size(114, 34);
+            btnSendFile.Location = new Point(topPanel.Width - 132, 66);
+            btnSendFile.Click += delegate { PickAndSendFile(); };
+            topPanel.Controls.Add(btnSendFile);
 
             // Contextual Pointer Guide Bar (Visible ONLY in Mode Tunjuk)
             _pointerBar = new Panel();
@@ -453,6 +516,57 @@ namespace MalasBangun
         {
             long nowMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
             _lastLatencyMs = (int)Math.Max(1, nowMs - sentMs);
+        }
+
+        private void PickAndSendFile()
+        {
+            using (OpenFileDialog ofd = new OpenFileDialog())
+            {
+                ofd.Title = "Pilih file yang akan dikirim ke " + _deviceName + " (maks 50 MB)";
+                ofd.Filter = "Semua File (*.*)|*.*";
+                if (ofd.ShowDialog(this) == DialogResult.OK)
+                {
+                    _lblActionHint.Text = "Menyiapkan pengiriman " + Path.GetFileName(ofd.FileName) + "...";
+                    _fileEngine.SendFileAsync(_ws, ofd.FileName);
+                }
+            }
+        }
+
+        private void OpenRemoteFileBrowser()
+        {
+            if (_fileBrowser != null && !_fileBrowser.IsDisposed)
+            {
+                _fileBrowser.BringToFront();
+                return;
+            }
+            _fileBrowser = new RemoteFileBrowserDialog(_ws, _deviceName);
+            _fileBrowser.FormClosed += delegate { _fileBrowser = null; };
+            _fileBrowser.Show(this);
+        }
+
+        public void OnSessionProtocolMessage(Dictionary<string, object> msg)
+        {
+            string type = MiniJson.GetString(msg, "type", "");
+            if (type == "fs_list_result")
+            {
+                string path = MiniJson.GetString(msg, "path", "");
+                string parent = MiniJson.GetString(msg, "parent", "DRIVES");
+                List<Dictionary<string, object>> entries = MiniJson.GetObjectList(msg, "entries");
+                if (!this.IsDisposed)
+                {
+                    this.BeginInvoke((Action)delegate
+                    {
+                        if (_fileBrowser != null && !_fileBrowser.IsDisposed)
+                            _fileBrowser.PopulateDirectory(path, parent, entries);
+                    });
+                }
+                return;
+            }
+
+            if (type == "file_start" || type == "file_chunk" || type == "file_end" || type == "file_ack")
+            {
+                _fileEngine.HandleProtocolMessage(_ws, msg, FileTransferEngine.GetDefaultHelperReceiveFolder());
+            }
         }
 
         private void Canvas_MouseMove(object sender, MouseEventArgs e)
@@ -964,6 +1078,11 @@ namespace MalasBangun
                 long sentMs = (long)Math.Round(MiniJson.GetDouble(msg, "t", 0));
                 RemoteSessionForm sf = _sessionForm;
                 if (sf != null && !sf.IsDisposed && sentMs > 0) sf.OnPong(sentMs);
+            }
+            else if (type == "fs_list_result" || type == "file_start" || type == "file_chunk" || type == "file_end" || type == "file_ack")
+            {
+                RemoteSessionForm sf = _sessionForm;
+                if (sf != null && !sf.IsDisposed) sf.OnSessionProtocolMessage(msg);
             }
             else if (type == "error")
             {

@@ -899,7 +899,7 @@ namespace MalasBangun
                 }
                 BroadcastLanHosts();
             }
-            else if (type == "mouse" || type == "key" || type == "combo" || type == "pointer" || type == "quality")
+            else if (type == "mouse" || type == "key" || type == "combo" || type == "pointer" || type == "quality" || type == "fs_list" || type == "fs_pull")
             {
                 ClientPeer hostTarget = null;
                 lock (_stateLock)
@@ -911,6 +911,33 @@ namespace MalasBangun
                     }
                 }
                 if (hostTarget != null) hostTarget.SendText(rawJson);
+            }
+            else if (type == "fs_list_result")
+            {
+                ClientPeer ctrlTarget = null;
+                lock (_stateLock)
+                {
+                    RoomState room;
+                    if (peer.Role == "host" && _rooms.TryGetValue(peer.RoomCode, out room))
+                    {
+                        ctrlTarget = room.Controller;
+                    }
+                }
+                if (ctrlTarget != null) ctrlTarget.SendText(rawJson);
+            }
+            else if (type == "file_start" || type == "file_chunk" || type == "file_end" || type == "file_ack")
+            {
+                ClientPeer target = null;
+                lock (_stateLock)
+                {
+                    RoomState room;
+                    if (!string.IsNullOrEmpty(peer.RoomCode) && _rooms.TryGetValue(peer.RoomCode, out room))
+                    {
+                        if (peer.Role == "controller") target = room.Host;
+                        else if (peer.Role == "host") target = room.Controller;
+                    }
+                }
+                if (target != null) target.SendText(rawJson);
             }
             else if (type == "ping")
             {
