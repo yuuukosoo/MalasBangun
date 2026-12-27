@@ -114,7 +114,9 @@ namespace MalasBangun
             int drawY = (this.ClientSize.Height - drawH) / 2;
             _drawRect = new Rectangle(drawX, drawY, drawW, drawH);
 
-            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.CompositingMode = CompositingMode.SourceCopy;
+            g.CompositingQuality = CompositingQuality.HighSpeed;
+            g.InterpolationMode = InterpolationMode.Low;
             g.DrawImage(_currentFrame, _drawRect);
 
             if (_pointerEchoNorm.HasValue)
@@ -162,6 +164,8 @@ namespace MalasBangun
         private int _frameCounter;
         private long _byteCounter;
         private int _lastLatencyMs = -1;
+        private byte[] _pendingFrameBytes;
+        private int _decodeScheduled;
         private readonly System.Windows.Forms.Timer _statsTimer;
         private readonly System.Windows.Forms.Timer _pingTimer;
 
@@ -243,7 +247,7 @@ namespace MalasBangun
             };
             _pingTimer.Start();
 
-            SendQuality(768, 7, 45);
+            SendQuality(1024, 18, 52);
 
             this.FormClosing += delegate
             {
@@ -312,17 +316,19 @@ namespace MalasBangun
             _cmbQuality = new ComboBox();
             _cmbQuality.DropDownStyle = ComboBoxStyle.DropDownList;
             _cmbQuality.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            _cmbQuality.Items.Add("Laptop Jadul (Hemat CPU)");
-            _cmbQuality.Items.Add("Seimbang");
-            _cmbQuality.Items.Add("Jernih");
+            _cmbQuality.Items.Add("Lancar (Rekomendasi)");
+            _cmbQuality.Items.Add("Hemat CPU (Laptop Jadul)");
+            _cmbQuality.Items.Add("Sangat Lancar (Wi-Fi)");
+            _cmbQuality.Items.Add("Jernih (Teks Kecil)");
             _cmbQuality.SelectedIndex = 0;
             _cmbQuality.Location = new Point(642, 20);
             _cmbQuality.Size = new Size(205, 30);
             _cmbQuality.SelectedIndexChanged += delegate
             {
-                if (_cmbQuality.SelectedIndex == 0) SendQuality(768, 7, 45);
-                else if (_cmbQuality.SelectedIndex == 1) SendQuality(1024, 12, 60);
-                else SendQuality(1366, 15, 78);
+                if (_cmbQuality.SelectedIndex == 0) SendQuality(1024, 18, 52);
+                else if (_cmbQuality.SelectedIndex == 1) SendQuality(800, 12, 42);
+                else if (_cmbQuality.SelectedIndex == 2) SendQuality(1152, 25, 55);
+                else SendQuality(1366, 15, 76);
             };
             topPanel.Controls.Add(_cmbQuality);
 
@@ -492,24 +498,63 @@ namespace MalasBangun
         {
             Interlocked.Increment(ref _frameCounter);
             Interlocked.Add(ref _byteCounter, jpegBytes.Length);
-            try
+
+            // Latest-frame slot: drop stale queued frames if UI is still painting previous frame
+            Interlocked.Exchange(ref _pendingFrameBytes, jpegBytes);
+            if (Interlocked.CompareExchange(ref _decodeScheduled, 1, 0) != 0) return;
+
+            ThreadPool.QueueUserWorkItem(delegate
             {
-                MemoryStream ms = new MemoryStream(jpegBytes);
-                Bitmap bmp = new Bitmap(ms);
-                if (!this.IsDisposed)
+                try
                 {
-                    this.BeginInvoke((Action)delegate
+                    while (!this.IsDisposed)
                     {
-                        if (!this.IsDisposed) _canvas.UpdateFrame(bmp);
-                        else bmp.Dispose();
-                    });
+                        byte[] data = Interlocked.Exchange(ref _pendingFrameBytes, null);
+                        if (data == null) break;
+
+                        Bitmap decoded = null;
+                        try
+                        {
+                            using (MemoryStream ms = new MemoryStream(data))
+                            using (Image tmp = Image.FromStream(ms, false, false))
+                            {
+                                decoded = new Bitmap(tmp);
+                            }
+                        }
+                        catch { }
+
+                        if (decoded != null)
+                        {
+                            if (!this.IsDisposed)
+                            {
+                                Bitmap frameToShow = decoded;
+                                try
+                                {
+                                    this.BeginInvoke((Action)delegate
+                                    {
+                                        if (!this.IsDisposed) _canvas.UpdateFrame(frameToShow);
+                                        else frameToShow.Dispose();
+                                    });
+                                }
+                                catch { frameToShow.Dispose(); }
+                            }
+                            else
+                            {
+                                decoded.Dispose();
+                            }
+                        }
+                    }
                 }
-                else
+                finally
                 {
-                    bmp.Dispose();
+                    Interlocked.Exchange(ref _decodeScheduled, 0);
+                    if (_pendingFrameBytes != null && !this.IsDisposed)
+                    {
+                        byte[] retry = Interlocked.Exchange(ref _pendingFrameBytes, null);
+                        if (retry != null) OnBinaryFrame(retry);
+                    }
                 }
-            }
-            catch { }
+            });
         }
 
         public void OnPong(long sentMs)

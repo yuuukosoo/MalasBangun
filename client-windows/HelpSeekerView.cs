@@ -36,9 +36,9 @@ namespace MalasBangun
         private string _activeRawCode = "";
         private volatile bool _isSharing;
         private volatile bool _hasHelper;
-        private volatile int _capMaxWidth = 768;
-        private volatile int _capFps = 8;
-        private volatile int _capJpegQuality = 50;
+        private volatile int _capMaxWidth = 1024;
+        private volatile int _capFps = 18;
+        private volatile int _capJpegQuality = 52;
 
         public HelpSeekerForm(AppConfig config, Action onBackHome)
         {
@@ -480,9 +480,9 @@ namespace MalasBangun
             }
             else if (type == "quality")
             {
-                _capMaxWidth = Math.Max(480, Math.Min(1600, MiniJson.GetInt(msg, "maxWidth", 768)));
-                _capFps = Math.Max(3, Math.Min(20, MiniJson.GetInt(msg, "fps", 8)));
-                _capJpegQuality = Math.Max(25, Math.Min(90, MiniJson.GetInt(msg, "jpegQuality", 50)));
+                _capMaxWidth = Math.Max(480, Math.Min(1600, MiniJson.GetInt(msg, "maxWidth", 1024)));
+                _capFps = Math.Max(4, Math.Min(30, MiniJson.GetInt(msg, "fps", 18)));
+                _capJpegQuality = Math.Max(25, Math.Min(90, MiniJson.GetInt(msg, "jpegQuality", 52)));
             }
             else if (type == "ping")
             {
@@ -554,6 +554,8 @@ namespace MalasBangun
             Bitmap rawBmp = null;
             Bitmap scaledBmp = null;
             MemoryStream ms = new MemoryStream(65536);
+            EncoderParameters ep = new EncoderParameters(1);
+            int lastEncodedQ = -1;
             ulong lastHash = 0;
             DateTime lastSentUtc = DateTime.MinValue;
             int lastRawW = 0, lastRawH = 0, lastScaledW = 0, lastScaledH = 0;
@@ -565,7 +567,7 @@ namespace MalasBangun
                     if (!_hasHelper || _ws == null || !_ws.IsConnected)
                     {
                         lastHash = 0;
-                        Thread.Sleep(250);
+                        Thread.Sleep(200);
                         continue;
                     }
 
@@ -625,24 +627,31 @@ namespace MalasBangun
 
                     using (Graphics sg = Graphics.FromImage(scaledBmp))
                     {
-                        sg.InterpolationMode = InterpolationMode.Bilinear;
+                        sg.CompositingMode = CompositingMode.SourceCopy;
                         sg.CompositingQuality = CompositingQuality.HighSpeed;
+                        sg.InterpolationMode = InterpolationMode.Low;
+                        sg.SmoothingMode = SmoothingMode.None;
+                        sg.PixelOffsetMode = PixelOffsetMode.HighSpeed;
                         sg.DrawImage(rawBmp, 0, 0, scaledW, scaledH);
                     }
 
                     ulong hash = ComputeFastBitmapHash(scaledBmp);
-                    bool forceKeyframe = (DateTime.UtcNow - lastSentUtc).TotalMilliseconds > 2500;
+                    bool forceKeyframe = (DateTime.UtcNow - lastSentUtc).TotalMilliseconds > 2000;
                     if (hash != lastHash || forceKeyframe)
                     {
                         lastHash = hash;
                         lastSentUtc = DateTime.UtcNow;
 
-                        ms.SetLength(0);
-                        using (EncoderParameters ep = new EncoderParameters(1))
+                        int q = _capJpegQuality;
+                        if (q != lastEncodedQ)
                         {
-                            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)_capJpegQuality);
-                            scaledBmp.Save(ms, jpegCodec, ep);
+                            if (ep.Param[0] != null) ep.Param[0].Dispose();
+                            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)q);
+                            lastEncodedQ = q;
                         }
+
+                        ms.SetLength(0);
+                        scaledBmp.Save(ms, jpegCodec, ep);
 
                         byte[] jpegBuf = ms.GetBuffer();
                         int jpegLen = (int)ms.Length;
@@ -652,10 +661,10 @@ namespace MalasBangun
                         }
                     }
 
-                    int intervalMs = Math.Max(50, 1000 / Math.Max(1, _capFps));
+                    int intervalMs = Math.Max(30, 1000 / Math.Max(1, _capFps));
                     int elapsedMs = (int)(DateTime.UtcNow - frameStart).TotalMilliseconds;
                     int sleepMs = intervalMs - elapsedMs;
-                    if (sleepMs > 10) Thread.Sleep(sleepMs);
+                    if (sleepMs > 4) Thread.Sleep(sleepMs);
                 }
             }
             catch { }
@@ -663,6 +672,7 @@ namespace MalasBangun
             {
                 if (rawBmp != null) rawBmp.Dispose();
                 if (scaledBmp != null) scaledBmp.Dispose();
+                ep.Dispose();
                 ms.Dispose();
             }
         }

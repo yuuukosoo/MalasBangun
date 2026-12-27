@@ -64,6 +64,7 @@ if (-not (Test-Path $releaseDir)) {
 }
 $releaseExe = Join-Path $releaseDir "MalasBangun.exe"
 Copy-Item -LiteralPath $outExe -Destination $releaseExe -Force
+Start-Sleep -Milliseconds 600
 
 $zipPath = Join-Path $releaseDir "MalasBangun-Windows.zip"
 if (Test-Path $zipPath) {
@@ -72,7 +73,24 @@ if (Test-Path $zipPath) {
 $guideFile = Join-Path $releaseDir "CARA-PAKAI.txt"
 $zipItems = @($releaseExe)
 if (Test-Path $guideFile) { $zipItems += $guideFile }
-Compress-Archive -Path $zipItems -DestinationPath $zipPath -Force
+
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zipStream = [System.IO.File]::Open($zipPath, [System.IO.FileMode]::Create)
+try {
+    $archive = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($itemPath in $zipItems) {
+            $entryName = [System.IO.Path]::GetFileName($itemPath)
+            $entry = $archive.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+            $entryStream = $entry.Open()
+            try {
+                $srcStream = [System.IO.File]::Open($itemPath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+                try { $srcStream.CopyTo($entryStream) } finally { $srcStream.Dispose() }
+            } finally { $entryStream.Dispose() }
+        }
+    } finally { $archive.Dispose() }
+} finally { $zipStream.Dispose() }
 
 $zipSizeKb = [Math]::Round((Get-Item $zipPath).Length / 1024, 1)
 Write-Host "Berhasil! Aplikasi tunggal siap pakai: $outExe ($sizeKb KB)"
