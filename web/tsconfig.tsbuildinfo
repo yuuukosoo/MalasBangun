@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/header.tsx","./src/components/lobbyview.tsx","./src/components/sessionview.tsx","./src/components/settingsmodal.tsx","./src/utils/keymap.ts"],"version":"5.7.3"}

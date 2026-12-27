@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: malasbangun-relay
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: PUBLIC_RELAY
+        value: "true"
