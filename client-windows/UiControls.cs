@@ -582,4 +582,120 @@ namespace MalasBangun
             }
         }
     }
+
+    // =========================================================================
+    // Minimal Status Dot Indicator (Pure Green Circle with Accessible Name)
+    // =========================================================================
+    class StatusDot : Control
+    {
+        public Color DotColor = ThemePalette.StatusGreen;
+
+        public StatusDot()
+        {
+            this.DoubleBuffered = true;
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            this.Size = new Size(16, 16);
+            this.AccessibleRole = AccessibleRole.StatusBar;
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Color pbg = this.Parent != null ? this.Parent.BackColor : ThemePalette.Surface;
+            if (pbg == Color.Transparent) pbg = ThemePalette.Surface;
+            using (Brush b = new SolidBrush(pbg)) e.Graphics.FillRectangle(b, this.ClientRectangle);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int d = 10;
+            int x = (this.Width - d) / 2;
+            int y = (this.Height - d) / 2;
+            using (Brush b = new SolidBrush(DotColor))
+                g.FillEllipse(b, x, y, d, d);
+        }
+    }
+
+    // =========================================================================
+    // Crisp Vector Gear Icon Button (Top-Right Settings Utility, 36x36)
+    // =========================================================================
+    class GearIconButton : Control
+    {
+        private bool _hovered;
+        private bool _pressed;
+
+        public GearIconButton()
+        {
+            this.DoubleBuffered = true;
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable | ControlStyles.ResizeRedraw, true);
+            this.Cursor = Cursors.Hand;
+            this.Size = new Size(36, 36);
+            this.AccessibleName = "Pengaturan Server";
+            this.AccessibleRole = AccessibleRole.PushButton;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hovered = true; this.Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hovered = false; _pressed = false; this.Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { _pressed = true; this.Focus(); this.Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _pressed = false; this.Invalidate(); base.OnMouseUp(e); }
+        protected override void OnGotFocus(EventArgs e) { this.Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { this.Invalidate(); base.OnLostFocus(e); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
+            {
+                this.OnClick(EventArgs.Empty);
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Color pbg = this.Parent != null ? this.Parent.BackColor : ThemePalette.Surface;
+            if (pbg == Color.Transparent) pbg = ThemePalette.Surface;
+            using (Brush b = new SolidBrush(pbg)) e.Graphics.FillRectangle(b, this.ClientRectangle);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Rectangle rect = new Rectangle(1, 1, this.Width - 3, this.Height - 3);
+            Color bg = _pressed ? ThemePalette.WashHover : (_hovered ? ThemePalette.Wash : ThemePalette.Surface);
+            Color border = this.Focused ? ThemePalette.Ink : (_hovered ? ThemePalette.EdgeStrong : ThemePalette.Edge);
+
+            using (GraphicsPath path = UiDraw.RoundedRect(rect, 8))
+            {
+                using (Brush b = new SolidBrush(bg)) g.FillPath(b, path);
+                using (Pen p = new Pen(border, this.Focused ? 1.5f : 1f)) g.DrawPath(p, path);
+            }
+
+            // Clean 16px vector gear icon (2px rounded strokes, shadcn icon spec)
+            float cx = this.Width / 2f;
+            float cy = this.Height / 2f;
+            using (Pen iconPen = new Pen(ThemePalette.ControlInk, 1.8f))
+            {
+                iconPen.StartCap = LineCap.Round;
+                iconPen.EndCap = LineCap.Round;
+
+                // Inner hub + outer ring
+                g.DrawEllipse(iconPen, cx - 2.7f, cy - 2.7f, 5.4f, 5.4f);
+                g.DrawEllipse(iconPen, cx - 6.0f, cy - 6.0f, 12.0f, 12.0f);
+
+                // 8 crisp gear teeth
+                for (int i = 0; i < 8; i++)
+                {
+                    double angle = i * Math.PI / 4.0;
+                    float x1 = cx + (float)(Math.Cos(angle) * 6.2);
+                    float y1 = cy + (float)(Math.Sin(angle) * 6.2);
+                    float x2 = cx + (float)(Math.Cos(angle) * 8.4);
+                    float y2 = cy + (float)(Math.Sin(angle) * 8.4);
+                    g.DrawLine(iconPen, x1, y1, x2, y2);
+                }
+            }
+        }
+    }
 }

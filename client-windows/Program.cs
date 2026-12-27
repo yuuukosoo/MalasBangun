@@ -28,113 +28,45 @@ namespace MalasBangun
     }
 
     // =========================================================================
-    // Home Screen: Monochrome shadcn-inspired Shell + Senior-Friendly 2-Menu UX
+    // Home Screen: Ultra-Clean Minimalist Monochrome Layout
+    // Centered Title + Top-Right Status Dot & Settings Icon + 2 Clean Action Cards
     // =========================================================================
     class HomeForm : Form
     {
         private readonly AppConfig _config;
-        private StatusPill _statusPill;
+        private readonly ToolTip _toolTip;
+        private StatusDot _statusDot;
 
         public HomeForm()
         {
             _config = AppConfig.Load();
+            _toolTip = new ToolTip();
 
             this.Text = "MalasBangun";
-            this.BackColor = ThemePalette.Wash;
+            this.BackColor = ThemePalette.Surface;
             this.ForeColor = ThemePalette.Ink;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.ClientSize = new Size(564, 536);
+            this.ClientSize = new Size(440, 360);
             this.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
 
             BuildUI();
             UpdateModeSummary();
+
+            // Avoid drawing focus ring on first button until user navigates via keyboard
+            this.Shown += delegate { this.ActiveControl = null; };
         }
 
         private void BuildUI()
         {
-            int pad = 28;
+            int pad = 32;
             int contentW = this.ClientSize.Width - (pad * 2);
 
-            // Clean White Header Band (shadcn Canvas level 0)
-            Panel headerBand = new Panel();
-            headerBand.BackColor = ThemePalette.Surface;
-            headerBand.Location = new Point(0, 0);
-            headerBand.Size = new Size(this.ClientSize.Width, 134);
-            headerBand.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(ThemePalette.Edge, 1f))
-                    e.Graphics.DrawLine(p, 0, headerBand.Height - 1, headerBand.Width, headerBand.Height - 1);
-            };
-
-            _statusPill = new StatusPill();
-            _statusPill.Location = new Point(pad, 20);
-            _statusPill.Size = new Size(292, 28);
-            headerBand.Controls.Add(_statusPill);
-
-            Label lblBrand = new Label();
-            lblBrand.Text = "MalasBangun";
-            lblBrand.Font = new Font("Segoe UI", 24f, FontStyle.Bold);
-            lblBrand.ForeColor = ThemePalette.Ink;
-            lblBrand.BackColor = ThemePalette.Surface;
-            lblBrand.Location = new Point(pad - 2, 54);
-            lblBrand.AutoSize = true;
-            headerBand.Controls.Add(lblBrand);
-
-            Label lblSub = new Label();
-            lblSub.Text = "Bantuan layar jarak jauh. Pilih peran Anda untuk mulai.";
-            lblSub.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
-            lblSub.ForeColor = ThemePalette.Muted;
-            lblSub.BackColor = ThemePalette.Surface;
-            lblSub.Location = new Point(pad, 98);
-            lblSub.Size = new Size(contentW, 24);
-            headerBand.Controls.Add(lblSub);
-
-            this.Controls.Add(headerBand);
-
-            // Menu 1: Minta Tolong Card
-            ChoiceCard cardMintaTolong = new ChoiceCard();
-            cardMintaTolong.StepTag = "1";
-            cardMintaTolong.CardTitle = "Minta Tolong";
-            cardMintaTolong.CardSubtitle = "Bagikan layar laptop ini agar dibantu orang lain. Bisa dihentikan kapan saja.";
-            cardMintaTolong.ActionLabel = "Buka Minta Tolong";
-            cardMintaTolong.IsPrimaryStyle = true;
-            cardMintaTolong.Location = new Point(pad, 158);
-            cardMintaTolong.Size = new Size(contentW, 138);
-            cardMintaTolong.Click += delegate { OpenMintaTolong(); };
-            this.Controls.Add(cardMintaTolong);
-
-            // Menu 2: Bantu Card
-            ChoiceCard cardBantu = new ChoiceCard();
-            cardBantu.StepTag = "2";
-            cardBantu.CardTitle = "Bantu Laptop Lain";
-            cardBantu.CardSubtitle = "Lihat layar, kendalikan mouse, atau beri lingkaran panduan dari laptop ini.";
-            cardBantu.ActionLabel = "Buka Menu Bantu";
-            cardBantu.IsPrimaryStyle = false;
-            cardBantu.Location = new Point(pad, 312);
-            cardBantu.Size = new Size(contentW, 138);
-            cardBantu.Click += delegate { OpenBantu(); };
-            this.Controls.Add(cardBantu);
-
-            // Understated Footer Action Row
-            Label lblFoot = new Label();
-            lblFoot.Text = "Wi-Fi rumah otomatis tanpa kuota.\r\nBeda kota otomatis lewat Internet.";
-            lblFoot.Font = new Font("Segoe UI", 9.2f, FontStyle.Regular);
-            lblFoot.ForeColor = ThemePalette.MutedOnWash;
-            lblFoot.BackColor = ThemePalette.Wash;
-            lblFoot.Location = new Point(pad, 470);
-            lblFoot.Size = new Size(340, 40);
-            lblFoot.TextAlign = ContentAlignment.MiddleLeft;
-            this.Controls.Add(lblFoot);
-
-            ShadcnButton btnSettings = new ShadcnButton();
-            btnSettings.Text = "Pengaturan Server";
-            btnSettings.Variant = ButtonVariant.Outline;
-            btnSettings.CornerRadius = 8;
-            btnSettings.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
-            btnSettings.Location = new Point(this.ClientSize.Width - pad - 154, 474);
-            btnSettings.Size = new Size(154, 38);
+            // Top-right utility cluster: green status circle + settings gear icon
+            GearIconButton btnSettings = new GearIconButton();
+            btnSettings.Location = new Point(this.ClientSize.Width - 20 - 36, 16);
+            btnSettings.Size = new Size(36, 36);
             btnSettings.Click += delegate
             {
                 using (ServerSettingsDialog dlg = new ServerSettingsDialog(_config))
@@ -145,27 +77,67 @@ namespace MalasBangun
                     }
                 }
             };
+            _toolTip.SetToolTip(btnSettings, "Pengaturan Server");
             this.Controls.Add(btnSettings);
+
+            _statusDot = new StatusDot();
+            _statusDot.Location = new Point(btnSettings.Left - 24, 26);
+            _statusDot.Size = new Size(16, 16);
+            this.Controls.Add(_statusDot);
+
+            // Centered Title: MalasBangun (no subtitle)
+            Label lblBrand = new Label();
+            lblBrand.Text = "MalasBangun";
+            lblBrand.Font = new Font("Segoe UI", 25f, FontStyle.Bold);
+            lblBrand.ForeColor = ThemePalette.Ink;
+            lblBrand.BackColor = ThemePalette.Surface;
+            lblBrand.TextAlign = ContentAlignment.MiddleCenter;
+            lblBrand.Location = new Point(pad, 62);
+            lblBrand.Size = new Size(contentW, 50);
+            this.Controls.Add(lblBrand);
+
+            // Action 1: Minta Tolong (full clickable rounded card/button, centered text)
+            ShadcnButton btnMintaTolong = new ShadcnButton();
+            btnMintaTolong.Text = "Minta Tolong";
+            btnMintaTolong.Variant = ButtonVariant.Primary;
+            btnMintaTolong.CornerRadius = 16;
+            btnMintaTolong.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
+            btnMintaTolong.Location = new Point(pad, 138);
+            btnMintaTolong.Size = new Size(contentW, 82);
+            btnMintaTolong.Click += delegate { OpenMintaTolong(); };
+            this.Controls.Add(btnMintaTolong);
+
+            // Action 2: Bantu Laptop Lain (full clickable rounded card/button, centered text)
+            ShadcnButton btnBantu = new ShadcnButton();
+            btnBantu.Text = "Bantu Laptop Lain";
+            btnBantu.Variant = ButtonVariant.Outline;
+            btnBantu.CornerRadius = 16;
+            btnBantu.Font = new Font("Segoe UI", 15f, FontStyle.Bold);
+            btnBantu.Location = new Point(pad, 236);
+            btnBantu.Size = new Size(contentW, 82);
+            btnBantu.Click += delegate { OpenBantu(); };
+            this.Controls.Add(btnBantu);
         }
 
         private void UpdateModeSummary()
         {
             string url = (_config.ServerUrl ?? "").Trim();
+            string statusDesc;
             if (string.IsNullOrEmpty(url))
             {
-                _statusPill.Text = "Wi-Fi Rumah Siap (Otomatis)";
-                _statusPill.DotColor = ThemePalette.StatusGreen;
+                statusDesc = "Wi-Fi Rumah Siap (Otomatis)";
             }
             else if (_config.PreferLanFirst)
             {
-                _statusPill.Text = "Hybrid: Wi-Fi Rumah & Internet Siap";
-                _statusPill.DotColor = ThemePalette.StatusGreen;
+                statusDesc = "Hybrid: Wi-Fi Rumah & Internet Siap";
             }
             else
             {
-                _statusPill.Text = "Mode Internet Relay Aktif";
-                _statusPill.DotColor = ThemePalette.StatusGreen;
+                statusDesc = "Mode Internet Relay Aktif";
             }
+            _statusDot.DotColor = ThemePalette.StatusGreen;
+            _statusDot.AccessibleName = statusDesc;
+            _toolTip.SetToolTip(_statusDot, statusDesc);
         }
 
         private void OpenMintaTolong()
@@ -175,6 +147,7 @@ namespace MalasBangun
             {
                 UpdateModeSummary();
                 this.Show();
+                this.ActiveControl = null;
             });
             form.FormClosed += delegate
             {
@@ -190,6 +163,7 @@ namespace MalasBangun
             {
                 UpdateModeSummary();
                 this.Show();
+                this.ActiveControl = null;
             });
             form.FormClosed += delegate
             {
