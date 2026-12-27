@@ -651,6 +651,7 @@ namespace MalasBangun
     {
         private readonly AppConfig _config;
         private readonly Action _onBackHome;
+        private readonly ToolTip _toolTip;
 
         private EmbeddedLanServer _embeddedServer;
         private SimpleWebSocketClient _ws;
@@ -672,6 +673,7 @@ namespace MalasBangun
         {
             _config = config;
             _onBackHome = onBackHome;
+            _toolTip = new ToolTip();
 
             this.Text = "MalasBangun - Bantu Laptop Lain";
             this.BackColor = ThemePalette.Wash;
@@ -684,7 +686,11 @@ namespace MalasBangun
 
             BuildUI();
 
-            this.Shown += delegate { ConnectHelperBackend(); };
+            this.Shown += delegate
+            {
+                this.ActiveControl = null;
+                ConnectHelperBackend();
+            };
             this.FormClosing += delegate { ShutdownBackend(); };
         }
 
@@ -703,25 +709,22 @@ namespace MalasBangun
                     e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
             };
 
-            ShadcnButton btnBack = new ShadcnButton();
-            btnBack.Text = "Kembali";
-            btnBack.Variant = ButtonVariant.Secondary;
-            btnBack.CornerRadius = 8;
-            btnBack.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btnBack.Location = new Point(pad, 13);
-            btnBack.Size = new Size(100, 38);
+            BackIconButton btnBack = new BackIconButton();
+            btnBack.Location = new Point(pad, 14);
+            btnBack.Size = new Size(36, 36);
             btnBack.Click += delegate
             {
                 ShutdownBackend();
                 if (_onBackHome != null) _onBackHome();
                 this.Close();
             };
+            _toolTip.SetToolTip(btnBack, "Kembali ke Menu Utama");
             header.Controls.Add(btnBack);
 
             _networkSwitch = new SegmentedSwitch();
             _networkSwitch.LeftLabel = "Wi-Fi Rumah";
             _networkSwitch.RightLabel = "Internet";
-            _networkSwitch.Location = new Point(140, 12);
+            _networkSwitch.Location = new Point(76, 12);
             _networkSwitch.Size = new Size(256, 40);
             _networkSwitch.SelectedIndexChanged += delegate(int idx)
             {
@@ -746,17 +749,13 @@ namespace MalasBangun
             _statusPill = new StatusPill();
             _statusPill.Text = "Menyiapkan koneksi...";
             _statusPill.DotColor = ThemePalette.Amber;
-            _statusPill.Location = new Point(414, 17);
-            _statusPill.Size = new Size(320, 30);
+            _statusPill.Location = new Point(350, 17);
+            _statusPill.Size = new Size(340, 30);
             header.Controls.Add(_statusPill);
 
-            ShadcnButton btnSettings = new ShadcnButton();
-            btnSettings.Text = "Pengaturan";
-            btnSettings.Variant = ButtonVariant.Outline;
-            btnSettings.CornerRadius = 8;
-            btnSettings.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btnSettings.Location = new Point(this.ClientSize.Width - pad - 122, 13);
-            btnSettings.Size = new Size(122, 38);
+            GearIconButton btnSettings = new GearIconButton();
+            btnSettings.Location = new Point(this.ClientSize.Width - pad - 36, 14);
+            btnSettings.Size = new Size(36, 36);
             btnSettings.Click += delegate
             {
                 using (ServerSettingsDialog dlg = new ServerSettingsDialog(_config))
@@ -767,6 +766,7 @@ namespace MalasBangun
                     }
                 }
             };
+            _toolTip.SetToolTip(btnSettings, "Pengaturan Server");
             header.Controls.Add(btnSettings);
             this.Controls.Add(header);
 

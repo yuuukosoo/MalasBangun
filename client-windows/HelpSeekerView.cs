@@ -18,6 +18,7 @@ namespace MalasBangun
     {
         private readonly AppConfig _config;
         private readonly Action _onBackHome;
+        private readonly ToolTip _toolTip;
 
         private StatusPill _statusPill;
         private Label _lblGuidance;
@@ -43,6 +44,7 @@ namespace MalasBangun
         {
             _config = config;
             _onBackHome = onBackHome;
+            _toolTip = new ToolTip();
 
             this.Text = "MalasBangun - Minta Tolong";
             this.BackColor = ThemePalette.Wash;
@@ -75,6 +77,7 @@ namespace MalasBangun
             };
 
             BuildUI();
+            this.Shown += delegate { this.ActiveControl = null; };
 
             this.KeyDown += delegate(object sender, KeyEventArgs e)
             {
@@ -108,37 +111,31 @@ namespace MalasBangun
                     e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
             };
 
-            ShadcnButton btnBack = new ShadcnButton();
-            btnBack.Text = "Kembali";
-            btnBack.Variant = ButtonVariant.Secondary;
-            btnBack.CornerRadius = 8;
-            btnBack.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btnBack.Location = new Point(pad, 13);
-            btnBack.Size = new Size(104, 38);
+            BackIconButton btnBack = new BackIconButton();
+            btnBack.Location = new Point(pad, 14);
+            btnBack.Size = new Size(36, 36);
             btnBack.Click += delegate
             {
                 StopSharing("");
                 if (_onBackHome != null) _onBackHome();
                 this.Close();
             };
+            _toolTip.SetToolTip(btnBack, "Kembali ke Menu Utama");
             header.Controls.Add(btnBack);
 
             Label lblHeaderTitle = new Label();
             lblHeaderTitle.Text = "Minta Tolong";
-            lblHeaderTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
+            lblHeaderTitle.Font = new Font("Segoe UI", 13.5f, FontStyle.Bold);
             lblHeaderTitle.ForeColor = ThemePalette.Ink;
             lblHeaderTitle.BackColor = ThemePalette.Surface;
-            lblHeaderTitle.Location = new Point(142, 19);
-            lblHeaderTitle.AutoSize = true;
+            lblHeaderTitle.TextAlign = ContentAlignment.MiddleCenter;
+            lblHeaderTitle.Location = new Point(72, 16);
+            lblHeaderTitle.Size = new Size(this.ClientSize.Width - 144, 32);
             header.Controls.Add(lblHeaderTitle);
 
-            ShadcnButton btnSettings = new ShadcnButton();
-            btnSettings.Text = "Pengaturan";
-            btnSettings.Variant = ButtonVariant.Outline;
-            btnSettings.CornerRadius = 8;
-            btnSettings.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            btnSettings.Location = new Point(this.ClientSize.Width - pad - 118, 13);
-            btnSettings.Size = new Size(118, 38);
+            GearIconButton btnSettings = new GearIconButton();
+            btnSettings.Location = new Point(this.ClientSize.Width - pad - 36, 14);
+            btnSettings.Size = new Size(36, 36);
             btnSettings.Click += delegate
             {
                 using (ServerSettingsDialog dlg = new ServerSettingsDialog(_config))
@@ -146,6 +143,7 @@ namespace MalasBangun
                     dlg.ShowDialog(this);
                 }
             };
+            _toolTip.SetToolTip(btnSettings, "Pengaturan Server");
             header.Controls.Add(btnSettings);
             this.Controls.Add(header);
 

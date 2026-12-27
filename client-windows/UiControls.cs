@@ -30,6 +30,18 @@ namespace MalasBangun
             path.CloseFigure();
             return path;
         }
+        public static Color ResolveParentFill(Control ctrl)
+        {
+            Control p = ctrl != null ? ctrl.Parent : null;
+            while (p != null)
+            {
+                RoundedCard rc = p as RoundedCard;
+                if (rc != null) return rc.FillColor;
+                if (p.BackColor != Color.Transparent) return p.BackColor;
+                p = p.Parent;
+            }
+            return ThemePalette.Surface;
+        }
     }
 
     // =========================================================================
@@ -51,15 +63,9 @@ namespace MalasBangun
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            if (this.Parent != null)
-            {
-                using (Brush b = new SolidBrush(this.Parent.BackColor))
-                    e.Graphics.FillRectangle(b, this.ClientRectangle);
-            }
-            else
-            {
-                base.OnPaintBackground(e);
-            }
+            Color bg = UiDraw.ResolveParentFill(this);
+            using (Brush b = new SolidBrush(bg))
+                e.Graphics.FillRectangle(b, this.ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -148,11 +154,7 @@ namespace MalasBangun
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color parentBg = ThemePalette.Surface;
-            RoundedCard rc = this.Parent as RoundedCard;
-            if (rc != null) parentBg = rc.FillColor;
-            else if (this.Parent != null && this.Parent.BackColor != Color.Transparent) parentBg = this.Parent.BackColor;
-            using (Brush b = new SolidBrush(parentBg))
+            using (Brush b = new SolidBrush(UiDraw.ResolveParentFill(this)))
                 e.Graphics.FillRectangle(b, this.ClientRectangle);
         }
 
@@ -508,9 +510,8 @@ namespace MalasBangun
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color pbg = this.Parent != null ? this.Parent.BackColor : ThemePalette.Surface;
-            if (pbg == Color.Transparent) pbg = ThemePalette.Surface;
-            using (Brush b = new SolidBrush(pbg)) e.Graphics.FillRectangle(b, this.ClientRectangle);
+            using (Brush b = new SolidBrush(UiDraw.ResolveParentFill(this)))
+                e.Graphics.FillRectangle(b, this.ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -549,9 +550,8 @@ namespace MalasBangun
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            Color pbg = this.Parent != null ? this.Parent.BackColor : ThemePalette.Surface;
-            if (pbg == Color.Transparent) pbg = ThemePalette.Surface;
-            using (Brush b = new SolidBrush(pbg)) e.Graphics.FillRectangle(b, this.ClientRectangle);
+            using (Brush b = new SolidBrush(UiDraw.ResolveParentFill(this)))
+                e.Graphics.FillRectangle(b, this.ClientRectangle);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -695,6 +695,77 @@ namespace MalasBangun
                     float y2 = cy + (float)(Math.Sin(angle) * 8.4);
                     g.DrawLine(iconPen, x1, y1, x2, y2);
                 }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Crisp Vector Back Arrow Icon Button (Top-Left Navigation, 36x36)
+    // =========================================================================
+    class BackIconButton : Control
+    {
+        private bool _hovered;
+        private bool _pressed;
+
+        public BackIconButton()
+        {
+            this.DoubleBuffered = true;
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Selectable | ControlStyles.ResizeRedraw, true);
+            this.Cursor = Cursors.Hand;
+            this.Size = new Size(36, 36);
+            this.AccessibleName = "Kembali ke Menu Utama";
+            this.AccessibleRole = AccessibleRole.PushButton;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hovered = true; this.Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hovered = false; _pressed = false; this.Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { _pressed = true; this.Focus(); this.Invalidate(); } base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _pressed = false; this.Invalidate(); base.OnMouseUp(e); }
+        protected override void OnGotFocus(EventArgs e) { this.Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { this.Invalidate(); base.OnLostFocus(e); }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
+            {
+                this.OnClick(EventArgs.Empty);
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            using (Brush b = new SolidBrush(UiDraw.ResolveParentFill(this)))
+                e.Graphics.FillRectangle(b, this.ClientRectangle);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Rectangle rect = new Rectangle(1, 1, this.Width - 3, this.Height - 3);
+            Color bg = _pressed ? ThemePalette.WashHover : (_hovered ? ThemePalette.Wash : ThemePalette.Surface);
+            Color border = this.Focused ? ThemePalette.Ink : (_hovered ? ThemePalette.EdgeStrong : ThemePalette.Edge);
+
+            using (GraphicsPath path = UiDraw.RoundedRect(rect, 8))
+            {
+                using (Brush b = new SolidBrush(bg)) g.FillPath(b, path);
+                using (Pen p = new Pen(border, this.Focused ? 1.5f : 1f)) g.DrawPath(p, path);
+            }
+
+            // Crisp left arrow vector icon (2px rounded caps)
+            float cy = this.Height / 2f;
+            float leftX = 11.5f;
+            float rightX = 24.5f;
+            using (Pen iconPen = new Pen(ThemePalette.ControlInk, 2f))
+            {
+                iconPen.StartCap = LineCap.Round;
+                iconPen.EndCap = LineCap.Round;
+                iconPen.LineJoin = LineJoin.Round;
+                g.DrawLine(iconPen, rightX, cy, leftX, cy);
+                g.DrawLine(iconPen, leftX + 5.2f, cy - 5.2f, leftX, cy);
+                g.DrawLine(iconPen, leftX + 5.2f, cy + 5.2f, leftX, cy);
             }
         }
     }
