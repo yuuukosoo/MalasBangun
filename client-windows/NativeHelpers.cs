@@ -13,26 +13,31 @@ using System.Windows.Forms;
 namespace MalasBangun
 {
     // =========================================================================
-    // High-Contrast Senior-Friendly Palette (DESIGN.md & gehirngerecht.digital)
+    // Monochrome Neutral Palette (shadcn.com-DESIGN.md + WCAG AA Contrast)
     // =========================================================================
     static class ThemePalette
     {
-        public static readonly Color Bg = Color.FromArgb(251, 249, 245);            // #FBF9F5
-        public static readonly Color Card = Color.FromArgb(255, 255, 255);          // #FFFFFF
-        public static readonly Color CardMuted = Color.FromArgb(242, 238, 230);     // #F2EEE6
-        public static readonly Color Border = Color.FromArgb(213, 207, 196);        // #D5CFC4
-        public static readonly Color BorderStrong = Color.FromArgb(158, 150, 137);  // #9E9689
-        public static readonly Color Ink = Color.FromArgb(26, 29, 25);              // #1A1D19
-        public static readonly Color InkMuted = Color.FromArgb(75, 81, 73);         // #4B5149
-        public static readonly Color Pine = Color.FromArgb(20, 83, 45);             // #14532D
-        public static readonly Color PineSoft = Color.FromArgb(230, 244, 234);      // #E6F4EA
-        public static readonly Color Terracotta = Color.FromArgb(180, 83, 9);       // #B45309
-        public static readonly Color AmberBg = Color.FromArgb(254, 243, 199);       // #FEF3C7
-        public static readonly Color AmberInk = Color.FromArgb(120, 53, 15);        // #78350F
-        public static readonly Color Danger = Color.FromArgb(185, 28, 28);          // #B91C1C
-        public static readonly Color DangerSoft = Color.FromArgb(254, 226, 226);    // #FEE2E2
-        public static readonly Color DangerSoftInk = Color.FromArgb(127, 29, 29);   // #7F1D1D
-        public static readonly Color CanvasDark = Color.FromArgb(23, 26, 23);       // #171A17
+        // Core Monochrome Neutrals
+        public static readonly Color Surface = Color.FromArgb(255, 255, 255);       // #FFFFFF Canvas & Soft Panels
+        public static readonly Color Wash = Color.FromArgb(245, 245, 245);          // #F5F5F5 Interface Wash & Stage
+        public static readonly Color WashHover = Color.FromArgb(234, 234, 234);     // #EAEAEA Secondary Hover
+        public static readonly Color Edge = Color.FromArgb(229, 229, 229);          // #E5E5E5 Hairline Border
+        public static readonly Color EdgeStrong = Color.FromArgb(163, 163, 163);    // #A3A3A3 Hover/Focus Hairline
+        public static readonly Color Ink = Color.FromArgb(10, 10, 10);              // #0A0A0A Primary Ink & Black Actions
+        public static readonly Color ControlInk = Color.FromArgb(23, 23, 23);       // #171717 Secondary Action Ink
+        public static readonly Color Muted = Color.FromArgb(102, 102, 102);         // #666666 Muted Copy on White (5.7:1)
+        public static readonly Color MutedOnWash = Color.FromArgb(82, 82, 82);      // #525252 Muted Copy on #F5F5F5 (7.1:1)
+        public static readonly Color Inverse = Color.FromArgb(250, 250, 250);       // #FAFAFA Text on Black Actions
+        public static readonly Color CanvasDark = Color.FromArgb(10, 10, 10);       // #0A0A0A Remote Screen Backing
+
+        // Chromatic Colors Strictly Reserved for Functional Status & Actions
+        public static readonly Color StatusGreen = Color.FromArgb(22, 163, 74);     // #16A34A Live/Connected Signal Dot
+        public static readonly Color Amber = Color.FromArgb(180, 83, 9);            // #B45309 Mode Tunjuk Active
+        public static readonly Color AmberBg = Color.FromArgb(254, 243, 199);       // #FEF3C7 Active Helper / Pointer Strip
+        public static readonly Color AmberInk = Color.FromArgb(120, 53, 15);        // #78350F High-Contrast Amber Ink
+        public static readonly Color Danger = Color.FromArgb(220, 38, 38);          // #DC2626 Stop / Disconnect
+        public static readonly Color DangerSoft = Color.FromArgb(254, 226, 226);    // #FEE2E2 Error Banner Bg
+        public static readonly Color DangerSoftInk = Color.FromArgb(127, 29, 29);   // #7F1D1D Error Banner Ink
     }
 
     // =========================================================================
@@ -340,22 +345,22 @@ namespace MalasBangun
     // =========================================================================
     class ServerSettingsDialog : Form
     {
-        private readonly TextBox _txtUrl;
+        private readonly RoundedTextBox _txtUrl;
         private readonly CheckBox _chkPreferLan;
         private readonly AppConfig _config;
 
         public ServerSettingsDialog(AppConfig config)
         {
             _config = config;
-            this.Text = "Pengaturan Server Hybrid - MalasBangun";
-            this.BackColor = ThemePalette.Bg;
+            this.Text = "Pengaturan Server - MalasBangun";
+            this.BackColor = ThemePalette.Surface;
             this.ForeColor = ThemePalette.Ink;
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.StartPosition = FormStartPosition.CenterParent;
-            this.ClientSize = new Size(500, 282);
-            this.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
+            this.ClientSize = new Size(512, 296);
+            this.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
             this.KeyPreview = true;
             this.KeyDown += delegate(object s, KeyEventArgs e)
             {
@@ -363,55 +368,54 @@ namespace MalasBangun
             };
 
             Label lblTitle = new Label();
-            lblTitle.Text = "Alamat Server Internet (Opsional untuk Beda Wi-Fi)";
-            lblTitle.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
-            lblTitle.Location = new Point(22, 18);
-            lblTitle.Size = new Size(456, 28);
+            lblTitle.Text = "Pengaturan Server Internet";
+            lblTitle.Font = new Font("Segoe UI", 13.5f, FontStyle.Bold);
+            lblTitle.ForeColor = ThemePalette.Ink;
+            lblTitle.Location = new Point(24, 20);
+            lblTitle.Size = new Size(464, 28);
             this.Controls.Add(lblTitle);
 
             Label lblDesc = new Label();
-            lblDesc.Text = "Biarkan kosong jika Anda memakai satu Wi-Fi rumah (otomatis terhubung). Isi link server jika ingin saling bantu dari beda kota atau beda Wi-Fi.";
-            lblDesc.ForeColor = ThemePalette.InkMuted;
-            lblDesc.Location = new Point(22, 50);
-            lblDesc.Size = new Size(456, 58);
+            lblDesc.Text = "Server Internet bawaan sudah tertanam otomatis di aplikasi ini. Ubah kolom di bawah hanya jika Anda ingin memakai server pribadi lain.";
+            lblDesc.ForeColor = ThemePalette.Muted;
+            lblDesc.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
+            lblDesc.Location = new Point(24, 52);
+            lblDesc.Size = new Size(464, 48);
             this.Controls.Add(lblDesc);
 
-            _txtUrl = new TextBox();
+            _txtUrl = new RoundedTextBox();
             _txtUrl.Text = _config.ServerUrl ?? "";
-            _txtUrl.Font = new Font("Segoe UI", 11f, FontStyle.Regular);
-            _txtUrl.Location = new Point(22, 118);
-            _txtUrl.Size = new Size(456, 32);
+            _txtUrl.Location = new Point(24, 112);
+            _txtUrl.Size = new Size(464, 44);
             this.Controls.Add(_txtUrl);
 
             _chkPreferLan = new CheckBox();
             _chkPreferLan.Text = "Utamakan Wi-Fi rumah dulu sebelum lewat Internet";
             _chkPreferLan.Checked = _config.PreferLanFirst;
-            _chkPreferLan.Location = new Point(22, 160);
-            _chkPreferLan.Size = new Size(456, 26);
+            _chkPreferLan.ForeColor = ThemePalette.ControlInk;
+            _chkPreferLan.Location = new Point(24, 170);
+            _chkPreferLan.Size = new Size(464, 26);
             this.Controls.Add(_chkPreferLan);
 
-            Button btnReset = new Button();
-            btnReset.Text = "Pakai Wi-Fi Rumah Saja";
-            btnReset.BackColor = ThemePalette.CardMuted;
-            btnReset.ForeColor = ThemePalette.Ink;
-            btnReset.FlatStyle = FlatStyle.Flat;
-            btnReset.FlatAppearance.BorderColor = ThemePalette.BorderStrong;
-            btnReset.Cursor = Cursors.Hand;
-            btnReset.Location = new Point(22, 208);
-            btnReset.Size = new Size(200, 48);
-            btnReset.Click += delegate { _txtUrl.Text = ""; _chkPreferLan.Checked = true; };
+            ShadcnButton btnReset = new ShadcnButton();
+            btnReset.Text = "Kembalikan Bawaan";
+            btnReset.Variant = ButtonVariant.Secondary;
+            btnReset.CornerRadius = 10;
+            btnReset.Location = new Point(24, 222);
+            btnReset.Size = new Size(190, 44);
+            btnReset.Click += delegate
+            {
+                _txtUrl.Text = BuildConfig.BUILTIN_RELAY_URL;
+                _chkPreferLan.Checked = true;
+            };
             this.Controls.Add(btnReset);
 
-            Button btnSave = new Button();
+            ShadcnButton btnSave = new ShadcnButton();
             btnSave.Text = "Simpan Pengaturan";
-            btnSave.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-            btnSave.BackColor = ThemePalette.Pine;
-            btnSave.ForeColor = Color.White;
-            btnSave.FlatStyle = FlatStyle.Flat;
-            btnSave.FlatAppearance.BorderSize = 0;
-            btnSave.Cursor = Cursors.Hand;
-            btnSave.Location = new Point(278, 208);
-            btnSave.Size = new Size(200, 48);
+            btnSave.Variant = ButtonVariant.Primary;
+            btnSave.CornerRadius = 10;
+            btnSave.Location = new Point(288, 222);
+            btnSave.Size = new Size(200, 44);
             btnSave.Click += delegate
             {
                 _config.ServerUrl = _txtUrl.Text.Trim();

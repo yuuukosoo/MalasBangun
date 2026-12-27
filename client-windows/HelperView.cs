@@ -88,18 +88,15 @@ namespace MalasBangun
 
             if (_currentFrame == null)
             {
-                using (Font f = new Font("Segoe UI", 13f, FontStyle.Bold))
-                using (Brush b = new SolidBrush(Color.FromArgb(245, 242, 235)))
+                using (Font f = new Font("Segoe UI", 12.5f, FontStyle.Bold))
+                using (Brush b = new SolidBrush(ThemePalette.Inverse))
                 {
-                    StringFormat sf = new StringFormat();
-                    sf.Alignment = StringAlignment.Center;
-                    sf.LineAlignment = StringAlignment.Center;
+                    StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     g.DrawString(_placeholderText, f, b, this.ClientRectangle, sf);
                 }
                 return;
             }
 
-            // Compute aspect-preserving letterboxed rectangle
             double imgRatio = (double)_currentFrame.Width / _currentFrame.Height;
             double boxRatio = (double)this.ClientSize.Width / Math.Max(1, this.ClientSize.Height);
             int drawW, drawH;
@@ -126,7 +123,7 @@ namespace MalasBangun
                 int py = _drawRect.Y + (int)Math.Round(_pointerEchoNorm.Value.Y * _drawRect.Height);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (Pen wp = new Pen(Color.White, 6f)) g.DrawEllipse(wp, px - 24, py - 24, 48, 48);
-                using (Pen rp = new Pen(Color.FromArgb(220, 38, 38), 3.5f)) g.DrawEllipse(rp, px - 24, py - 24, 48, 48);
+                using (Pen rp = new Pen(ThemePalette.Danger, 3.5f)) g.DrawEllipse(rp, px - 24, py - 24, 48, 48);
             }
         }
 
@@ -142,7 +139,7 @@ namespace MalasBangun
     }
 
     // =========================================================================
-    // Active Remote Session Window (Kontrol Penuh + Mode Tunjuk + Kualitas)
+    // Active Remote Session Window (shadcn Minimal Chrome + Live Preview Frame)
     // =========================================================================
     class RemoteSessionForm : Form
     {
@@ -151,10 +148,9 @@ namespace MalasBangun
         private readonly string _roomCode;
 
         private RemoteScreenCanvas _canvas;
-        private Button _btnModeControl;
-        private Button _btnModePointer;
+        private SegmentedSwitch _modeSwitch;
         private Panel _pointerBar;
-        private TextBox _txtPointerLabel;
+        private RoundedTextBox _txtPointerLabel;
         private ComboBox _cmbQuality;
         private Label _lblTelemetry;
         private Label _lblActionHint;
@@ -176,30 +172,28 @@ namespace MalasBangun
             _roomCode = roomCode;
 
             string fmtCode = roomCode.Length == 6 ? (roomCode.Substring(0, 3) + " " + roomCode.Substring(3)) : roomCode;
-            this.Text = "MalasBangun - Membantu " + deviceName + " (Kode " + fmtCode + ")";
-            this.BackColor = ThemePalette.Bg;
+            this.Text = "MalasBangun - Membantu " + deviceName + " (" + fmtCode + ")";
+            this.BackColor = ThemePalette.Wash;
             this.ForeColor = ThemePalette.Ink;
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.Size = new Size(1100, 740);
-            this.MinimumSize = new Size(820, 560);
-            this.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
+            this.Size = new Size(1140, 760);
+            this.MinimumSize = new Size(860, 580);
+            this.Font = new Font("Segoe UI", 9.8f, FontStyle.Regular);
 
             BuildUI(fmtCode);
 
-            _statsTimer = new System.Windows.Forms.Timer();
-            _statsTimer.Interval = 1000;
+            _statsTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             _statsTimer.Tick += delegate
             {
                 int fps = Interlocked.Exchange(ref _frameCounter, 0);
                 long bytes = Interlocked.Exchange(ref _byteCounter, 0);
                 int kbps = (int)Math.Round(bytes / 1024.0);
-                string latPart = _lastLatencyMs > 0 ? ("  |  Latensi " + _lastLatencyMs + " ms") : "";
+                string latPart = _lastLatencyMs > 0 ? ("  |  " + _lastLatencyMs + " ms") : "";
                 _lblTelemetry.Text = "Kode " + fmtCode + "  |  " + fps + " FPS  |  " + kbps + " KB/dtk" + latPart;
             };
             _statsTimer.Start();
 
-            _pingTimer = new System.Windows.Forms.Timer();
-            _pingTimer.Interval = 3000;
+            _pingTimer = new System.Windows.Forms.Timer { Interval = 3000 };
             _pingTimer.Tick += delegate
             {
                 if (_ws != null && _ws.IsConnected)
@@ -210,7 +204,6 @@ namespace MalasBangun
             };
             _pingTimer.Start();
 
-            // Send default "Laptop Jadul" quality immediately
             SendQuality(768, 7, 45);
 
             this.FormClosing += delegate
@@ -224,69 +217,54 @@ namespace MalasBangun
 
         private void BuildUI(string fmtCode)
         {
-            // Top Toolbar Panel
+            // Minimal White Chrome Top Toolbar (shadcn Preview Frame style)
             Panel topPanel = new Panel();
             topPanel.Dock = DockStyle.Top;
-            topPanel.Height = 148;
-            topPanel.BackColor = ThemePalette.Card;
-            topPanel.Padding = new Padding(14, 10, 14, 8);
+            topPanel.Height = 114;
+            topPanel.BackColor = ThemePalette.Surface;
+            topPanel.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(ThemePalette.Edge, 1f))
+                    e.Graphics.DrawLine(p, 0, topPanel.Height - 1, topPanel.Width, topPanel.Height - 1);
+            };
 
-            // Row 1: Device Title + Telemetry + Akhiri Sesi
+            // Row 1: Identity + Mode SegmentedSwitch + Quality + Akhiri Sesi
             Label lblTitle = new Label();
-            lblTitle.Text = "Membantu: " + _deviceName;
-            lblTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
+            lblTitle.Text = _deviceName;
+            lblTitle.Font = new Font("Segoe UI", 12.5f, FontStyle.Bold);
             lblTitle.ForeColor = ThemePalette.Ink;
-            lblTitle.Location = new Point(14, 10);
+            lblTitle.BackColor = ThemePalette.Surface;
+            lblTitle.Location = new Point(18, 12);
             lblTitle.AutoSize = true;
             topPanel.Controls.Add(lblTitle);
 
             _lblTelemetry = new Label();
             _lblTelemetry.Text = "Kode " + fmtCode + "  |  0 FPS  |  0 KB/dtk";
-            _lblTelemetry.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _lblTelemetry.ForeColor = ThemePalette.InkMuted;
-            _lblTelemetry.Location = new Point(14, 38);
+            _lblTelemetry.Font = new Font("Segoe UI", 8.8f, FontStyle.Regular);
+            _lblTelemetry.ForeColor = ThemePalette.Muted;
+            _lblTelemetry.BackColor = ThemePalette.Surface;
+            _lblTelemetry.Location = new Point(18, 36);
             _lblTelemetry.AutoSize = true;
             topPanel.Controls.Add(_lblTelemetry);
 
-            Button btnEnd = new Button();
-            btnEnd.Text = "Akhiri Sesi Bantuan";
-            btnEnd.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-            btnEnd.BackColor = ThemePalette.Danger;
-            btnEnd.ForeColor = Color.White;
-            btnEnd.FlatStyle = FlatStyle.Flat;
-            btnEnd.FlatAppearance.BorderSize = 0;
-            btnEnd.Cursor = Cursors.Hand;
-            btnEnd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnEnd.Size = new Size(190, 44);
-            btnEnd.Location = new Point(topPanel.Width - 204, 10);
-            btnEnd.Click += delegate { this.Close(); };
-            topPanel.Controls.Add(btnEnd);
-
-            // Row 2: Mode Switcher + Quality Preset
-            _btnModeControl = new Button();
-            _btnModeControl.Text = "Kontrol Penuh (Mouse & Keyboard)";
-            _btnModeControl.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _btnModeControl.FlatStyle = FlatStyle.Flat;
-            _btnModeControl.Cursor = Cursors.Hand;
-            _btnModeControl.Location = new Point(14, 66);
-            _btnModeControl.Size = new Size(256, 38);
-            _btnModeControl.Click += delegate { SetInteractionMode(false); };
-            topPanel.Controls.Add(_btnModeControl);
-
-            _btnModePointer = new Button();
-            _btnModePointer.Text = "Mode Tunjuk (Lingkaran Panduan)";
-            _btnModePointer.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _btnModePointer.FlatStyle = FlatStyle.Flat;
-            _btnModePointer.Cursor = Cursors.Hand;
-            _btnModePointer.Location = new Point(276, 66);
-            _btnModePointer.Size = new Size(256, 38);
-            _btnModePointer.Click += delegate { SetInteractionMode(true); };
-            topPanel.Controls.Add(_btnModePointer);
+            _modeSwitch = new SegmentedSwitch();
+            _modeSwitch.LeftLabel = "Kontrol Penuh";
+            _modeSwitch.RightLabel = "Mode Tunjuk";
+            _modeSwitch.SelectedIndex = 0;
+            _modeSwitch.Location = new Point(290, 14);
+            _modeSwitch.Size = new Size(270, 40);
+            _modeSwitch.SelectedIndexChanged += delegate(int idx)
+            {
+                SetInteractionMode(idx == 1);
+            };
+            topPanel.Controls.Add(_modeSwitch);
 
             Label lblQual = new Label();
             lblQual.Text = "Kualitas:";
-            lblQual.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            lblQual.Location = new Point(550, 74);
+            lblQual.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+            lblQual.ForeColor = ThemePalette.Muted;
+            lblQual.BackColor = ThemePalette.Surface;
+            lblQual.Location = new Point(578, 25);
             lblQual.AutoSize = true;
             topPanel.Controls.Add(lblQual);
 
@@ -297,8 +275,8 @@ namespace MalasBangun
             _cmbQuality.Items.Add("Seimbang");
             _cmbQuality.Items.Add("Jernih");
             _cmbQuality.SelectedIndex = 0;
-            _cmbQuality.Location = new Point(618, 70);
-            _cmbQuality.Size = new Size(210, 30);
+            _cmbQuality.Location = new Point(642, 20);
+            _cmbQuality.Size = new Size(205, 30);
             _cmbQuality.SelectedIndexChanged += delegate
             {
                 if (_cmbQuality.SelectedIndex == 0) SendQuality(768, 7, 45);
@@ -307,10 +285,22 @@ namespace MalasBangun
             };
             topPanel.Controls.Add(_cmbQuality);
 
-            // Row 3: Quick Keyboard Shortcuts
+            ShadcnButton btnEnd = new ShadcnButton();
+            btnEnd.Text = "Akhiri Sesi";
+            btnEnd.Variant = ButtonVariant.Danger;
+            btnEnd.CornerRadius = 8;
+            btnEnd.Font = new Font("Segoe UI", 9.8f, FontStyle.Bold);
+            btnEnd.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnEnd.Size = new Size(134, 40);
+            btnEnd.Location = new Point(topPanel.Width - 152, 14);
+            btnEnd.Click += delegate { this.Close(); };
+            topPanel.Controls.Add(btnEnd);
+
+            // Row 2: Compact Neutral Quick Keys Strip
             FlowLayoutPanel quickFlow = new FlowLayoutPanel();
-            quickFlow.Location = new Point(14, 110);
-            quickFlow.Size = new Size(1050, 34);
+            quickFlow.BackColor = ThemePalette.Surface;
+            quickFlow.Location = new Point(16, 66);
+            quickFlow.Size = new Size(1090, 38);
             quickFlow.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             quickFlow.WrapContents = false;
 
@@ -322,44 +312,52 @@ namespace MalasBangun
             AddQuickComboButton(quickFlow, "Desktop (Win+D)", new int[] { 0x5B, 0x44 });
             topPanel.Controls.Add(quickFlow);
 
-            // Pointer Label Bar (visible only in Mode Tunjuk)
+            // Contextual Pointer Guide Bar (Visible ONLY in Mode Tunjuk)
             _pointerBar = new Panel();
             _pointerBar.Dock = DockStyle.Top;
-            _pointerBar.Height = 46;
+            _pointerBar.Height = 50;
             _pointerBar.BackColor = ThemePalette.AmberBg;
             _pointerBar.Visible = false;
 
             Label lblPtr = new Label();
-            lblPtr.Text = "Mode Tunjuk Aktif: Klik di gambar layar bawah untuk memunculkan lingkaran merah. Teks panduan:";
+            lblPtr.Text = "Mode Tunjuk Aktif: Klik layar bawah untuk memunculkan lingkaran merah. Teks panduan:";
             lblPtr.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             lblPtr.ForeColor = ThemePalette.AmberInk;
-            lblPtr.Location = new Point(14, 13);
+            lblPtr.BackColor = ThemePalette.AmberBg;
+            lblPtr.Location = new Point(18, 15);
             lblPtr.AutoSize = true;
             _pointerBar.Controls.Add(lblPtr);
 
-            _txtPointerLabel = new TextBox();
+            _txtPointerLabel = new RoundedTextBox();
             _txtPointerLabel.Text = "Klik di sini";
-            _txtPointerLabel.MaxLength = 24;
-            _txtPointerLabel.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
-            _txtPointerLabel.Location = new Point(628, 9);
-            _txtPointerLabel.Size = new Size(200, 28);
+            _txtPointerLabel.Inner.MaxLength = 24;
+            _txtPointerLabel.Inner.Font = new Font("Segoe UI", 9.8f, FontStyle.Regular);
+            _txtPointerLabel.Location = new Point(606, 7);
+            _txtPointerLabel.Size = new Size(210, 36);
+            _txtPointerLabel.LayoutInner();
             _pointerBar.Controls.Add(_txtPointerLabel);
 
-            // Bottom Hint Bar
+            // Bottom Minimal Status Bar
             Panel bottomBar = new Panel();
             bottomBar.Dock = DockStyle.Bottom;
-            bottomBar.Height = 30;
-            bottomBar.BackColor = ThemePalette.CardMuted;
+            bottomBar.Height = 32;
+            bottomBar.BackColor = ThemePalette.Surface;
+            bottomBar.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(ThemePalette.Edge, 1f))
+                    e.Graphics.DrawLine(p, 0, 0, bottomBar.Width, 0);
+            };
 
             _lblActionHint = new Label();
-            _lblActionHint.Text = "Mode Kontrol Penuh aktif: klik dan ketik langsung di layar untuk mengendalikan laptop tujuan.";
-            _lblActionHint.ForeColor = ThemePalette.InkMuted;
+            _lblActionHint.Text = "Kontrol Penuh aktif: klik dan ketik langsung di layar untuk mengendalikan laptop tujuan.";
+            _lblActionHint.ForeColor = ThemePalette.Muted;
+            _lblActionHint.BackColor = ThemePalette.Surface;
             _lblActionHint.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
-            _lblActionHint.Location = new Point(14, 6);
+            _lblActionHint.Location = new Point(18, 7);
             _lblActionHint.AutoSize = true;
             bottomBar.Controls.Add(_lblActionHint);
 
-            // Center Live Remote Screen Canvas
+            // Center Live Canvas
             _canvas = new RemoteScreenCanvas();
             _canvas.Dock = DockStyle.Fill;
             _canvas.SetPlaceholder("Menunggu gambar layar pertama dari " + _deviceName + "...");
@@ -370,7 +368,6 @@ namespace MalasBangun
             _canvas.KeyDown += Canvas_KeyDown;
             _canvas.KeyUp += Canvas_KeyUp;
 
-            // Dock order matters in WinForms: Fill first, then Top/Bottom
             this.Controls.Add(_canvas);
             this.Controls.Add(_pointerBar);
             this.Controls.Add(topPanel);
@@ -381,17 +378,14 @@ namespace MalasBangun
 
         private void AddQuickComboButton(FlowLayoutPanel panel, string label, int[] vks)
         {
-            Button btn = new Button();
+            ShadcnButton btn = new ShadcnButton();
             btn.Text = label;
+            btn.Variant = ButtonVariant.Secondary;
+            btn.CornerRadius = 8;
             btn.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
-            btn.BackColor = ThemePalette.CardMuted;
-            btn.ForeColor = ThemePalette.Ink;
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderColor = ThemePalette.Border;
-            btn.Cursor = Cursors.Hand;
-            btn.AutoSize = true;
-            btn.Height = 30;
-            btn.Padding = new Padding(6, 0, 6, 0);
+            btn.Margin = new Padding(0, 2, 8, 2);
+            Size sz = TextRenderer.MeasureText(label, btn.Font);
+            btn.Size = new Size(sz.Width + 22, 32);
             btn.Click += delegate
             {
                 if (_ws != null && _ws.IsConnected)
@@ -415,31 +409,10 @@ namespace MalasBangun
         {
             _pointerMode = pointerMode;
             _pointerBar.Visible = pointerMode;
-
-            if (pointerMode)
-            {
-                _btnModePointer.BackColor = ThemePalette.Terracotta;
-                _btnModePointer.ForeColor = Color.White;
-                _btnModePointer.FlatAppearance.BorderSize = 0;
-                _btnModeControl.BackColor = ThemePalette.Card;
-                _btnModeControl.ForeColor = ThemePalette.Ink;
-                _btnModeControl.FlatAppearance.BorderColor = ThemePalette.BorderStrong;
-                _btnModeControl.FlatAppearance.BorderSize = 1;
-                _canvas.Cursor = Cursors.Hand;
-                _lblActionHint.Text = "Mode Tunjuk aktif: klik layar untuk memunculkan lingkaran merah panduan tanpa menggerakkan mouse tujuan.";
-            }
-            else
-            {
-                _btnModeControl.BackColor = ThemePalette.Pine;
-                _btnModeControl.ForeColor = Color.White;
-                _btnModeControl.FlatAppearance.BorderSize = 0;
-                _btnModePointer.BackColor = ThemePalette.Card;
-                _btnModePointer.ForeColor = ThemePalette.Ink;
-                _btnModePointer.FlatAppearance.BorderColor = ThemePalette.BorderStrong;
-                _btnModePointer.FlatAppearance.BorderSize = 1;
-                _canvas.Cursor = Cursors.Cross;
-                _lblActionHint.Text = "Mode Kontrol Penuh aktif: klik dan ketik langsung di layar untuk mengendalikan laptop tujuan.";
-            }
+            _canvas.Cursor = pointerMode ? Cursors.Hand : Cursors.Cross;
+            _lblActionHint.Text = pointerMode
+                ? "Mode Tunjuk aktif: klik layar untuk memunculkan lingkaran merah panduan tanpa menggerakkan mouse tujuan."
+                : "Kontrol Penuh aktif: klik dan ketik langsung di layar untuk mengendalikan laptop tujuan.";
         }
 
         private void SendQuality(int maxWidth, int fps, int jpegQuality)
@@ -456,7 +429,6 @@ namespace MalasBangun
         {
             Interlocked.Increment(ref _frameCounter);
             Interlocked.Add(ref _byteCounter, jpegBytes.Length);
-
             try
             {
                 MemoryStream ms = new MemoryStream(jpegBytes);
@@ -480,8 +452,7 @@ namespace MalasBangun
         public void OnPong(long sentMs)
         {
             long nowMs = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds;
-            int rtt = (int)Math.Max(1, nowMs - sentMs);
-            _lastLatencyMs = rtt;
+            _lastLatencyMs = (int)Math.Max(1, nowMs - sentMs);
         }
 
         private void Canvas_MouseMove(object sender, MouseEventArgs e)
@@ -560,7 +531,7 @@ namespace MalasBangun
     }
 
     // =========================================================================
-    // Menu 2: BANTU (Helper Lobby - Auto-Starts Embedded LAN Server!)
+    // Menu 2: BANTU (shadcn Monochrome Two-Panel Lobby + Segmented Mode Switch)
     // =========================================================================
     class HelperForm : Form
     {
@@ -571,12 +542,15 @@ namespace MalasBangun
         private SimpleWebSocketClient _ws;
         private RemoteSessionForm _sessionForm;
 
-        private Label _lblServerStatus;
-        private Button _btnSwitchMode;
-        private TextBox _txtHelperName;
-        private TextBox _txtCode;
-        private Button _btnJoin;
+        private StatusPill _statusPill;
+        private SegmentedSwitch _networkSwitch;
+        private RoundedTextBox _txtHelperName;
+        private RoundedTextBox _txtCode;
+        private ShadcnButton _btnJoin;
+        private RoundedCard _feedbackCard;
         private Label _lblFeedback;
+        private RoundedCard _leftCard;
+        private RoundedCard _rightCard;
         private FlowLayoutPanel _lanListPanel;
         private bool _formattingCode;
 
@@ -586,12 +560,12 @@ namespace MalasBangun
             _onBackHome = onBackHome;
 
             this.Text = "MalasBangun - Bantu Laptop Lain";
-            this.BackColor = ThemePalette.Bg;
+            this.BackColor = ThemePalette.Wash;
             this.ForeColor = ThemePalette.Ink;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.ClientSize = new Size(880, 560);
+            this.ClientSize = new Size(900, 590);
             this.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
 
             BuildUI();
@@ -604,76 +578,71 @@ namespace MalasBangun
         {
             int pad = 24;
 
-            // Top bar
-            Button btnBack = new Button();
-            btnBack.Text = "Kembali ke Menu Utama";
-            btnBack.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-            btnBack.BackColor = ThemePalette.Card;
-            btnBack.ForeColor = ThemePalette.Ink;
-            btnBack.FlatStyle = FlatStyle.Flat;
-            btnBack.FlatAppearance.BorderColor = ThemePalette.BorderStrong;
-            btnBack.Cursor = Cursors.Hand;
-            btnBack.Location = new Point(pad, 16);
-            btnBack.Size = new Size(206, 44);
+            // Clean White Header Bar (64px)
+            Panel header = new Panel();
+            header.BackColor = ThemePalette.Surface;
+            header.Location = new Point(0, 0);
+            header.Size = new Size(this.ClientSize.Width, 64);
+            header.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (Pen p = new Pen(ThemePalette.Edge, 1f))
+                    e.Graphics.DrawLine(p, 0, header.Height - 1, header.Width, header.Height - 1);
+            };
+
+            ShadcnButton btnBack = new ShadcnButton();
+            btnBack.Text = "Kembali";
+            btnBack.Variant = ButtonVariant.Secondary;
+            btnBack.CornerRadius = 8;
+            btnBack.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            btnBack.Location = new Point(pad, 13);
+            btnBack.Size = new Size(100, 38);
             btnBack.Click += delegate
             {
                 ShutdownBackend();
                 if (_onBackHome != null) _onBackHome();
                 this.Close();
             };
-            this.Controls.Add(btnBack);
+            header.Controls.Add(btnBack);
 
-            _lblServerStatus = new Label();
-            _lblServerStatus.Text = "Menyiapkan koneksi...";
-            _lblServerStatus.Font = new Font("Segoe UI", 9.8f, FontStyle.Bold);
-            _lblServerStatus.ForeColor = ThemePalette.Pine;
-            _lblServerStatus.TextAlign = ContentAlignment.MiddleLeft;
-            _lblServerStatus.Location = new Point(242, 24);
-            _lblServerStatus.Size = new Size(265, 28);
-            this.Controls.Add(_lblServerStatus);
-
-            _btnSwitchMode = new Button();
-            _btnSwitchMode.Text = "Pindah ke Internet";
-            _btnSwitchMode.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _btnSwitchMode.BackColor = ThemePalette.Card;
-            _btnSwitchMode.ForeColor = ThemePalette.Ink;
-            _btnSwitchMode.FlatStyle = FlatStyle.Flat;
-            _btnSwitchMode.FlatAppearance.BorderColor = ThemePalette.BorderStrong;
-            _btnSwitchMode.Cursor = Cursors.Hand;
-            _btnSwitchMode.Location = new Point(512, 16);
-            _btnSwitchMode.Size = new Size(164, 44);
-            _btnSwitchMode.Click += delegate
+            _networkSwitch = new SegmentedSwitch();
+            _networkSwitch.LeftLabel = "Wi-Fi Rumah";
+            _networkSwitch.RightLabel = "Internet";
+            _networkSwitch.Location = new Point(140, 12);
+            _networkSwitch.Size = new Size(256, 40);
+            _networkSwitch.SelectedIndexChanged += delegate(int idx)
             {
-                string url = (_config.ServerUrl ?? "").Trim();
-                if (string.IsNullOrEmpty(url))
+                bool wantInternet = (idx == 1);
+                if (wantInternet && string.IsNullOrEmpty((_config.ServerUrl ?? "").Trim()))
                 {
                     using (ServerSettingsDialog dlg = new ServerSettingsDialog(_config))
                     {
-                        if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty((_config.ServerUrl ?? "").Trim()))
+                        if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty((_config.ServerUrl ?? "").Trim()))
                         {
-                            _config.PreferLanFirst = false;
-                            _config.Save();
-                            ConnectHelperBackend();
+                            _networkSwitch.SelectedIndex = 0;
+                            return;
                         }
                     }
-                    return;
                 }
-                _config.PreferLanFirst = !_config.PreferLanFirst;
+                _config.PreferLanFirst = !wantInternet;
                 _config.Save();
                 ConnectHelperBackend();
             };
-            this.Controls.Add(_btnSwitchMode);
+            header.Controls.Add(_networkSwitch);
 
-            Button btnSettings = new Button();
-            btnSettings.Text = "Pengaturan Server";
-            btnSettings.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            btnSettings.BackColor = ThemePalette.CardMuted;
-            btnSettings.ForeColor = ThemePalette.Ink;
-            btnSettings.FlatStyle = FlatStyle.Flat;
-            btnSettings.FlatAppearance.BorderColor = ThemePalette.Border;
-            btnSettings.Cursor = Cursors.Hand;
-            btnSettings.Location = new Point(this.ClientSize.Width - pad - 168, 16);
-            btnSettings.Size = new Size(168, 44);
+            _statusPill = new StatusPill();
+            _statusPill.Text = "Menyiapkan koneksi...";
+            _statusPill.DotColor = ThemePalette.Amber;
+            _statusPill.Location = new Point(414, 17);
+            _statusPill.Size = new Size(320, 30);
+            header.Controls.Add(_statusPill);
+
+            ShadcnButton btnSettings = new ShadcnButton();
+            btnSettings.Text = "Pengaturan";
+            btnSettings.Variant = ButtonVariant.Outline;
+            btnSettings.CornerRadius = 8;
+            btnSettings.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            btnSettings.Location = new Point(this.ClientSize.Width - pad - 122, 13);
+            btnSettings.Size = new Size(122, 38);
             btnSettings.Click += delegate
             {
                 using (ServerSettingsDialog dlg = new ServerSettingsDialog(_config))
@@ -684,84 +653,104 @@ namespace MalasBangun
                     }
                 }
             };
-            this.Controls.Add(btnSettings);
+            header.Controls.Add(btnSettings);
+            this.Controls.Add(header);
 
-            // Heading
+            // Title Row
             Label lblTitle = new Label();
-            lblTitle.Text = "Bantu Laptop Lain Tanpa Perlu Bangun";
+            lblTitle.Text = "Bantu Laptop Lain";
             lblTitle.Font = new Font("Segoe UI", 18f, FontStyle.Bold);
-            lblTitle.Location = new Point(pad, 74);
-            lblTitle.Size = new Size(832, 34);
+            lblTitle.ForeColor = ThemePalette.Ink;
+            lblTitle.BackColor = ThemePalette.Wash;
+            lblTitle.Location = new Point(pad, 80);
+            lblTitle.AutoSize = true;
             this.Controls.Add(lblTitle);
 
-            // Feedback Banner
-            _lblFeedback = new Label();
-            _lblFeedback.Text = "";
-            _lblFeedback.Visible = false;
-            _lblFeedback.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-            _lblFeedback.Padding = new Padding(12, 8, 12, 8);
-            _lblFeedback.Location = new Point(pad, 114);
-            _lblFeedback.Size = new Size(832, 40);
-            this.Controls.Add(_lblFeedback);
+            Label lblSub = new Label();
+            lblSub.Text = "Masukkan 6 angka kode bantuan atau pilih perangkat yang muncul di Wi-Fi rumah.";
+            lblSub.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
+            lblSub.ForeColor = ThemePalette.MutedOnWash;
+            lblSub.BackColor = ThemePalette.Wash;
+            lblSub.Location = new Point(pad, 114);
+            lblSub.Size = new Size(852, 22);
+            this.Controls.Add(lblSub);
 
-            // Left Panel: Join by 6-Digit Code
-            Panel leftPanel = new Panel();
-            leftPanel.BackColor = ThemePalette.Card;
-            leftPanel.Location = new Point(pad, 164);
-            leftPanel.Size = new Size(410, 366);
-            leftPanel.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(ThemePalette.Pine, 2f))
-                    e.Graphics.DrawRectangle(p, 1, 1, leftPanel.Width - 2, leftPanel.Height - 2);
-            };
+            // Feedback Banner (Hidden unless message present)
+            _feedbackCard = new RoundedCard();
+            _feedbackCard.CornerRadius = 10;
+            _feedbackCard.Visible = false;
+            _feedbackCard.Location = new Point(pad, 144);
+            _feedbackCard.Size = new Size(852, 42);
+            _lblFeedback = new Label();
+            _lblFeedback.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            _lblFeedback.Location = new Point(14, 10);
+            _lblFeedback.Size = new Size(824, 22);
+            _feedbackCard.Controls.Add(_lblFeedback);
+            this.Controls.Add(_feedbackCard);
+
+            // Left Card: Connect via 6-Digit Room Code (16px radius)
+            _leftCard = new RoundedCard();
+            _leftCard.CornerRadius = 16;
+            _leftCard.FillColor = ThemePalette.Surface;
+            _leftCard.BorderColor = ThemePalette.Edge;
+            _leftCard.Location = new Point(pad, 152);
+            _leftCard.Size = new Size(424, 368);
+            RoundedCard leftCard = _leftCard;
 
             Label lblLeftTitle = new Label();
             lblLeftTitle.Text = "Sambungkan dengan Kode 6 Angka";
             lblLeftTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
-            lblLeftTitle.Location = new Point(20, 18);
-            lblLeftTitle.Size = new Size(370, 28);
-            leftPanel.Controls.Add(lblLeftTitle);
+            lblLeftTitle.ForeColor = ThemePalette.Ink;
+            lblLeftTitle.BackColor = ThemePalette.Surface;
+            lblLeftTitle.Location = new Point(22, 20);
+            lblLeftTitle.Size = new Size(380, 26);
+            leftCard.Controls.Add(lblLeftTitle);
 
             Label lblLeftDesc = new Label();
             lblLeftDesc.Text = "Minta pemilik laptop menekan Minta Tolong, lalu ketik 6 angka besar yang muncul.";
-            lblLeftDesc.ForeColor = ThemePalette.InkMuted;
-            lblLeftDesc.Font = new Font("Segoe UI", 9.8f, FontStyle.Regular);
-            lblLeftDesc.Location = new Point(20, 48);
-            lblLeftDesc.Size = new Size(370, 42);
-            leftPanel.Controls.Add(lblLeftDesc);
+            lblLeftDesc.ForeColor = ThemePalette.Muted;
+            lblLeftDesc.BackColor = ThemePalette.Surface;
+            lblLeftDesc.Font = new Font("Segoe UI", 9.6f, FontStyle.Regular);
+            lblLeftDesc.Location = new Point(22, 50);
+            lblLeftDesc.Size = new Size(380, 40);
+            leftCard.Controls.Add(lblLeftDesc);
 
             Label lblName = new Label();
-            lblName.Text = "Nama Anda (tampil di layar yang dibantu):";
-            lblName.Font = new Font("Segoe UI", 9.8f, FontStyle.Bold);
-            lblName.Location = new Point(20, 102);
-            lblName.Size = new Size(370, 22);
-            leftPanel.Controls.Add(lblName);
+            lblName.Text = "Nama Anda (tampil di layar yang dibantu)";
+            lblName.Font = new Font("Segoe UI", 9.4f, FontStyle.Bold);
+            lblName.ForeColor = ThemePalette.ControlInk;
+            lblName.BackColor = ThemePalette.Surface;
+            lblName.Location = new Point(22, 100);
+            lblName.Size = new Size(380, 20);
+            leftCard.Controls.Add(lblName);
 
-            _txtHelperName = new TextBox();
+            _txtHelperName = new RoundedTextBox();
             _txtHelperName.Text = _config.HelperName ?? "";
-            _txtHelperName.Font = new Font("Segoe UI", 11f, FontStyle.Regular);
-            _txtHelperName.Location = new Point(20, 128);
-            _txtHelperName.Size = new Size(370, 32);
-            _txtHelperName.TextChanged += delegate
+            _txtHelperName.Location = new Point(22, 124);
+            _txtHelperName.Size = new Size(380, 42);
+            _txtHelperName.Inner.TextChanged += delegate
             {
                 _config.HelperName = _txtHelperName.Text.Trim();
             };
-            leftPanel.Controls.Add(_txtHelperName);
+            leftCard.Controls.Add(_txtHelperName);
 
             Label lblCode = new Label();
-            lblCode.Text = "Kode Bantuan 6 Angka:";
-            lblCode.Font = new Font("Segoe UI", 9.8f, FontStyle.Bold);
-            lblCode.Location = new Point(20, 174);
-            lblCode.Size = new Size(370, 22);
-            leftPanel.Controls.Add(lblCode);
+            lblCode.Text = "Kode Bantuan 6 Angka";
+            lblCode.Font = new Font("Segoe UI", 9.4f, FontStyle.Bold);
+            lblCode.ForeColor = ThemePalette.ControlInk;
+            lblCode.BackColor = ThemePalette.Surface;
+            lblCode.Location = new Point(22, 178);
+            lblCode.Size = new Size(380, 20);
+            leftCard.Controls.Add(lblCode);
 
-            _txtCode = new TextBox();
-            _txtCode.Font = new Font("Segoe UI", 24f, FontStyle.Bold);
-            _txtCode.TextAlign = HorizontalAlignment.Center;
-            _txtCode.MaxLength = 7;
-            _txtCode.Location = new Point(20, 200);
-            _txtCode.Size = new Size(370, 56);
-            _txtCode.TextChanged += delegate
+            _txtCode = new RoundedTextBox();
+            _txtCode.Location = new Point(22, 202);
+            _txtCode.Size = new Size(380, 62);
+            _txtCode.Inner.Font = new Font("Segoe UI", 24f, FontStyle.Bold);
+            _txtCode.Inner.TextAlign = HorizontalAlignment.Center;
+            _txtCode.Inner.MaxLength = 7;
+            _txtCode.LayoutInner();
+            _txtCode.Inner.TextChanged += delegate
             {
                 if (_formattingCode) return;
                 _formattingCode = true;
@@ -772,61 +761,60 @@ namespace MalasBangun
                 string s = d.ToString();
                 string fmt = s.Length > 3 ? (s.Substring(0, 3) + " " + s.Substring(3)) : s;
                 _txtCode.Text = fmt;
-                _txtCode.SelectionStart = fmt.Length;
+                _txtCode.Inner.SelectionStart = fmt.Length;
                 _formattingCode = false;
             };
-            leftPanel.Controls.Add(_txtCode);
+            leftCard.Controls.Add(_txtCode);
 
-            _btnJoin = new Button();
-            _btnJoin.Text = "MULAI MEMBANTU LAYAR";
-            _btnJoin.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
-            _btnJoin.BackColor = ThemePalette.Pine;
-            _btnJoin.ForeColor = Color.White;
-            _btnJoin.FlatStyle = FlatStyle.Flat;
-            _btnJoin.FlatAppearance.BorderSize = 0;
-            _btnJoin.Cursor = Cursors.Hand;
-            _btnJoin.Location = new Point(20, 282);
-            _btnJoin.Size = new Size(370, 58);
+            _btnJoin = new ShadcnButton();
+            _btnJoin.Text = "Mulai Membantu Layar";
+            _btnJoin.Variant = ButtonVariant.Primary;
+            _btnJoin.CornerRadius = 10;
+            _btnJoin.Font = new Font("Segoe UI", 11.5f, FontStyle.Bold);
+            _btnJoin.Location = new Point(22, 286);
+            _btnJoin.Size = new Size(380, 52);
             _btnJoin.Click += delegate { JoinByInputCode(); };
-            leftPanel.Controls.Add(_btnJoin);
+            leftCard.Controls.Add(_btnJoin);
 
-            this.Controls.Add(leftPanel);
+            this.Controls.Add(leftCard);
 
-            // Right Panel: Nearby Wi-Fi Devices
-            Panel rightPanel = new Panel();
-            rightPanel.BackColor = ThemePalette.Card;
-            rightPanel.Location = new Point(pad + 430, 164);
-            rightPanel.Size = new Size(402, 366);
-            rightPanel.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(ThemePalette.Border, 2f))
-                    e.Graphics.DrawRectangle(p, 1, 1, rightPanel.Width - 2, rightPanel.Height - 2);
-            };
+            // Right Card: Nearby Wi-Fi Devices (16px radius)
+            _rightCard = new RoundedCard();
+            _rightCard.CornerRadius = 16;
+            _rightCard.FillColor = ThemePalette.Surface;
+            _rightCard.BorderColor = ThemePalette.Edge;
+            _rightCard.Location = new Point(pad + 444, 152);
+            _rightCard.Size = new Size(408, 368);
+            RoundedCard rightCard = _rightCard;
 
             Label lblRightTitle = new Label();
             lblRightTitle.Text = "Perangkat di Wi-Fi yang Sama";
             lblRightTitle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
-            lblRightTitle.Location = new Point(20, 18);
-            lblRightTitle.Size = new Size(362, 28);
-            rightPanel.Controls.Add(lblRightTitle);
+            lblRightTitle.ForeColor = ThemePalette.Ink;
+            lblRightTitle.BackColor = ThemePalette.Surface;
+            lblRightTitle.Location = new Point(22, 20);
+            lblRightTitle.Size = new Size(364, 26);
+            rightCard.Controls.Add(lblRightTitle);
 
             Label lblRightDesc = new Label();
-            lblRightDesc.Text = "Laptop di rumah yang menekan Minta Tolong otomatis muncul di sini tanpa perlu membaca kode.";
-            lblRightDesc.ForeColor = ThemePalette.InkMuted;
-            lblRightDesc.Font = new Font("Segoe UI", 9.8f, FontStyle.Regular);
-            lblRightDesc.Location = new Point(20, 48);
-            lblRightDesc.Size = new Size(362, 42);
-            rightPanel.Controls.Add(lblRightDesc);
+            lblRightDesc.Text = "Laptop di rumah yang menekan Minta Tolong langsung muncul di sini tanpa mengetik kode.";
+            lblRightDesc.ForeColor = ThemePalette.Muted;
+            lblRightDesc.BackColor = ThemePalette.Surface;
+            lblRightDesc.Font = new Font("Segoe UI", 9.6f, FontStyle.Regular);
+            lblRightDesc.Location = new Point(22, 50);
+            lblRightDesc.Size = new Size(364, 40);
+            rightCard.Controls.Add(lblRightDesc);
 
             _lanListPanel = new FlowLayoutPanel();
-            _lanListPanel.Location = new Point(18, 102);
-            _lanListPanel.Size = new Size(366, 246);
+            _lanListPanel.BackColor = ThemePalette.Surface;
+            _lanListPanel.Location = new Point(20, 102);
+            _lanListPanel.Size = new Size(368, 244);
             _lanListPanel.AutoScroll = true;
             _lanListPanel.FlowDirection = FlowDirection.TopDown;
             _lanListPanel.WrapContents = false;
-            rightPanel.Controls.Add(_lanListPanel);
+            rightCard.Controls.Add(_lanListPanel);
 
-            this.Controls.Add(rightPanel);
+            this.Controls.Add(rightCard);
             RenderEmptyLanState("Menyiapkan daftar perangkat Wi-Fi rumah...");
         }
 
@@ -845,22 +833,35 @@ namespace MalasBangun
 
         private void ShowFeedback(string text, bool isError)
         {
+            if (string.IsNullOrEmpty(text))
+            {
+                _feedbackCard.Visible = false;
+                if (_leftCard != null) _leftCard.Top = 152;
+                if (_rightCard != null) _rightCard.Top = 152;
+                return;
+            }
+            _feedbackCard.FillColor = isError ? ThemePalette.DangerSoft : ThemePalette.AmberBg;
+            _feedbackCard.BorderColor = isError ? ThemePalette.Danger : ThemePalette.Amber;
             _lblFeedback.Text = text;
-            _lblFeedback.BackColor = isError ? ThemePalette.DangerSoft : ThemePalette.AmberBg;
+            _lblFeedback.BackColor = _feedbackCard.FillColor;
             _lblFeedback.ForeColor = isError ? ThemePalette.DangerSoftInk : ThemePalette.AmberInk;
-            _lblFeedback.Visible = !string.IsNullOrEmpty(text);
+            _feedbackCard.Visible = true;
+            _feedbackCard.Invalidate();
+            if (_leftCard != null) _leftCard.Top = 198;
+            if (_rightCard != null) _rightCard.Top = 198;
         }
 
         private void ConnectHelperBackend()
         {
             ShutdownBackend();
             ShowFeedback("", false);
-            _lblServerStatus.Text = "Menyiapkan server lokal otomatis...";
-            _lblServerStatus.ForeColor = ThemePalette.AmberInk;
 
             string customUrl = (_config.ServerUrl ?? "").Trim();
             bool useRemoteRelay = !string.IsNullOrEmpty(customUrl) && !_config.PreferLanFirst;
-            _btnSwitchMode.Text = useRemoteRelay ? "Pindah ke Wi-Fi Rumah" : "Pindah ke Internet";
+            _networkSwitch.SelectedIndex = useRemoteRelay ? 1 : 0;
+
+            _statusPill.Text = useRemoteRelay ? "Menyambung ke Internet..." : "Menyiapkan Wi-Fi rumah...";
+            _statusPill.DotColor = ThemePalette.Amber;
 
             Thread t = new Thread(delegate()
             {
@@ -872,17 +873,16 @@ namespace MalasBangun
                     if (useRemoteRelay)
                     {
                         targetWsUrl = AppConfig.NormalizeWsUrl(customUrl);
-                        statusText = "Aktif: Mode Internet (Relay Publik)";
+                        statusText = "Terhubung: Mode Internet";
                     }
                     else
                     {
-                        // Zero-terminal magic: start embedded LAN server silently inside MalasBangun.exe!
                         _embeddedServer = new EmbeddedLanServer();
                         bool startedHere = _embeddedServer.TryStart();
                         targetWsUrl = "ws://127.0.0.1:" + EmbeddedLanServer.DEFAULT_PORT + "/ws";
                         statusText = startedHere
-                            ? "Aktif: Wi-Fi Rumah Siap (Server Otomatis Aktif)"
-                            : "Aktif: Terhubung ke Server Lokal Wi-Fi";
+                            ? "Terhubung: Wi-Fi Rumah Siap"
+                            : "Terhubung: Server Lokal Wi-Fi";
                     }
 
                     SimpleWebSocketClient ws = new SimpleWebSocketClient();
@@ -896,8 +896,8 @@ namespace MalasBangun
                     {
                         UiInvoke(delegate()
                         {
-                            _lblServerStatus.Text = "Koneksi server terputus.";
-                            _lblServerStatus.ForeColor = ThemePalette.Danger;
+                            _statusPill.Text = "Koneksi server terputus";
+                            _statusPill.DotColor = ThemePalette.Danger;
                             CloseActiveSessionForm();
                         });
                     };
@@ -909,8 +909,8 @@ namespace MalasBangun
                     string finalStatus = statusText;
                     UiInvoke(delegate()
                     {
-                        _lblServerStatus.Text = finalStatus;
-                        _lblServerStatus.ForeColor = ThemePalette.Pine;
+                        _statusPill.Text = finalStatus;
+                        _statusPill.DotColor = ThemePalette.StatusGreen;
                     });
                 }
                 catch (Exception ex)
@@ -918,9 +918,9 @@ namespace MalasBangun
                     string err = ex.Message;
                     UiInvoke(delegate()
                     {
-                        _lblServerStatus.Text = "Gagal menyambung ke server.";
-                        _lblServerStatus.ForeColor = ThemePalette.Danger;
-                        ShowFeedback("Tidak dapat menyambung ke server (" + err + "). Periksa Pengaturan Server.", true);
+                        _statusPill.Text = "Gagal menyambung ke server";
+                        _statusPill.DotColor = ThemePalette.Danger;
+                        ShowFeedback("Tidak dapat menyambung ke server (" + err + "). Periksa koneksi atau Pengaturan.", true);
                         RenderEmptyLanState("Server belum terhubung.");
                     });
                 }
@@ -990,7 +990,7 @@ namespace MalasBangun
         {
             if (_ws == null || !_ws.IsConnected)
             {
-                ShowFeedback("Server belum terhubung. Coba buka Pengaturan Server lalu simpan.", true);
+                ShowFeedback("Server belum terhubung. Coba pindah mode atau periksa koneksi Internet.", true);
                 return;
             }
             _config.HelperName = (_txtHelperName.Text ?? "").Trim();
@@ -1030,25 +1030,20 @@ namespace MalasBangun
         private void RenderEmptyLanState(string message)
         {
             _lanListPanel.Controls.Clear();
-            Panel box = new Panel();
-            box.Width = 344;
-            box.Height = 140;
-            box.BackColor = ThemePalette.CardMuted;
-            box.Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(ThemePalette.BorderStrong, 1.5f))
-                {
-                    p.DashStyle = DashStyle.Dash;
-                    e.Graphics.DrawRectangle(p, 1, 1, box.Width - 2, box.Height - 2);
-                }
-            };
+            RoundedCard box = new RoundedCard();
+            box.CornerRadius = 12;
+            box.FillColor = ThemePalette.Wash;
+            box.BorderColor = ThemePalette.Edge;
+            box.DashedBorder = true;
+            box.Size = new Size(348, 152);
 
             Label lbl = new Label();
             lbl.Text = message;
-            lbl.ForeColor = ThemePalette.InkMuted;
-            lbl.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
-            lbl.Location = new Point(14, 14);
-            lbl.Size = new Size(316, 112);
+            lbl.ForeColor = ThemePalette.MutedOnWash;
+            lbl.BackColor = ThemePalette.Wash;
+            lbl.Font = new Font("Segoe UI", 9.6f, FontStyle.Regular);
+            lbl.Location = new Point(16, 16);
+            lbl.Size = new Size(316, 120);
             box.Controls.Add(lbl);
 
             _lanListPanel.Controls.Add(box);
@@ -1058,12 +1053,12 @@ namespace MalasBangun
         {
             if (isPublicRelay)
             {
-                RenderEmptyLanState("Mode Internet Privat aktif. Demi privasi antar pengguna di Internet, gunakan Kode 6 Angka di kotak sebelah kiri untuk terhubung.");
+                RenderEmptyLanState("Mode Internet aktif.\n\nDemi privasi antar pengguna di Internet, daftar perangkat disembunyikan. Ketik 6 angka kode bantuan di kotak sebelah kiri untuk terhubung.");
                 return;
             }
             if (hosts == null || hosts.Count == 0)
             {
-                RenderEmptyLanState("Belum ada laptop yang meminta tolong.\n\nBuka MalasBangun.exe di laptop tujuan, pilih MINTA TOLONG, lalu tekan tombol hijau. Laptop tersebut langsung muncul di sini.");
+                RenderEmptyLanState("Belum ada laptop yang meminta tolong.\n\nBuka MalasBangun.exe di laptop tujuan, pilih Minta Tolong, lalu tekan Minta Tolong Sekarang. Perangkat akan otomatis muncul di sini.");
                 return;
             }
 
@@ -1078,43 +1073,39 @@ namespace MalasBangun
                 bool busy = MiniJson.GetBool(h, "busy", false);
                 string fmtCode = code.Length == 6 ? (code.Substring(0, 3) + " " + code.Substring(3)) : code;
 
-                Panel card = new Panel();
-                card.Width = 344;
-                card.Height = 96;
-                card.BackColor = ThemePalette.CardMuted;
+                RoundedCard card = new RoundedCard();
+                card.CornerRadius = 12;
+                card.FillColor = ThemePalette.Wash;
+                card.BorderColor = ThemePalette.Edge;
+                card.Size = new Size(348, 98);
                 card.Margin = new Padding(0, 0, 0, 10);
-                card.Paint += delegate(object s, PaintEventArgs e)
-                {
-                    using (Pen p = new Pen(ThemePalette.Border, 1.5f))
-                        e.Graphics.DrawRectangle(p, 1, 1, card.Width - 2, card.Height - 2);
-                };
 
                 Label lblName = new Label();
                 lblName.Text = dev;
-                lblName.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
-                lblName.Location = new Point(12, 10);
+                lblName.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+                lblName.ForeColor = ThemePalette.Ink;
+                lblName.BackColor = ThemePalette.Wash;
+                lblName.Location = new Point(14, 10);
                 lblName.Size = new Size(320, 22);
                 card.Controls.Add(lblName);
 
                 Label lblInfo = new Label();
-                lblInfo.Text = "Kode: " + fmtCode + "  |  Layar " + sw + "x" + sh;
-                lblInfo.ForeColor = ThemePalette.InkMuted;
+                lblInfo.Text = "Kode " + fmtCode + "  |  " + sw + "x" + sh;
+                lblInfo.ForeColor = ThemePalette.MutedOnWash;
+                lblInfo.BackColor = ThemePalette.Wash;
                 lblInfo.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
-                lblInfo.Location = new Point(12, 34);
+                lblInfo.Location = new Point(14, 33);
                 lblInfo.Size = new Size(320, 18);
                 card.Controls.Add(lblInfo);
 
-                Button btnHelp = new Button();
+                ShadcnButton btnHelp = new ShadcnButton();
                 btnHelp.Text = busy ? "Sedang Dibantu" : "Bantu Laptop Ini";
+                btnHelp.Variant = ButtonVariant.Primary;
+                btnHelp.CornerRadius = 8;
                 btnHelp.Enabled = !busy;
-                btnHelp.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-                btnHelp.BackColor = busy ? ThemePalette.Border : ThemePalette.Pine;
-                btnHelp.ForeColor = Color.White;
-                btnHelp.FlatStyle = FlatStyle.Flat;
-                btnHelp.FlatAppearance.BorderSize = 0;
-                btnHelp.Cursor = Cursors.Hand;
-                btnHelp.Location = new Point(12, 56);
-                btnHelp.Size = new Size(180, 32);
+                btnHelp.Font = new Font("Segoe UI", 9.2f, FontStyle.Bold);
+                btnHelp.Location = new Point(14, 56);
+                btnHelp.Size = new Size(164, 32);
                 string capturedCode = code;
                 btnHelp.Click += delegate { JoinRoom(capturedCode); };
                 card.Controls.Add(btnHelp);
