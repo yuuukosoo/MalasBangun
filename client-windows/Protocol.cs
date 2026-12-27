@@ -389,7 +389,8 @@ namespace MalasBangun
             if (isSecure)
             {
                 SslStream ssl = new SslStream(baseStream, false);
-                ssl.AuthenticateAsClient(uri.Host);
+                // Force TLS 1.2 (3072) explicitly on .NET 4.0+ SslStream (required by modern HTTPS/WSS hosts)
+                ssl.AuthenticateAsClient(uri.Host, null, (System.Security.Authentication.SslProtocols)3072, false);
                 _stream = ssl;
             }
             else

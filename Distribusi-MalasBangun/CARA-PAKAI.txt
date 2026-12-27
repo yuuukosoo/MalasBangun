@@ -5,9 +5,11 @@
 
 Aplikasi ini ringan (~75 KB) dan langsung jalan di Windows 7,
 Windows 8, Windows 10, dan Windows 11 (32-bit maupun 64-bit).
+Server Internet sudah tertanam di dalam aplikasi, jadi TIDAK
+PERLU mengetik alamat server apa pun!
 
 -------------------------------------------------------------
-CARA PAKAI DI SATU WI-FI (RUMAH) - PALING MUDAH
+CARA PAKAI DI SATU WI-FI (RUMAH)
 -------------------------------------------------------------
 1. Di laptop PEMBANTU (yang mau mengontrol):
    - Klik 2x file "MalasBangun.exe"
@@ -25,20 +27,24 @@ CARA PAKAI DI SATU WI-FI (RUMAH) - PALING MUDAH
    - Selesai! Layar langsung tampil dan bisa diklik/diketik
      atau diberi lingkaran merah panduan (Mode Tunjuk).
 
-4. Untuk berhenti kapan saja:
-   - Klik tombol merah "BERHENTI BERBAGI LAYAR" atau tekan
-     tombol ESC di keyboard.
-
 -------------------------------------------------------------
 CARA PAKAI BEDA WI-FI / BEDA KOTA (LEWAT INTERNET)
 -------------------------------------------------------------
-1. Siapkan alamat server relay MalasBangun (contoh: https://...)
-2. Di kedua laptop, klik "Pengaturan Server" di MalasBangun.exe
-   lalu tempelkan alamat yang sama dan klik "Simpan Pengaturan".
-3. Laptop yang butuh bantuan pilih "1. MINTA TOLONG" dan
-   sebutkan 6 angka kode bantuan.
-4. Laptop pembantu pilih "2. BANTU", ketik 6 angka tersebut,
-   lalu klik "MULAI MEMBANTU LAYAR".
+Tidak perlu ketik alamat server! Server sudah aktif otomatis:
+1. Di laptop yang BUTUH BANTUAN:
+   - Buka "MalasBangun.exe" -> pilih "1. MINTA TOLONG"
+   - Tekan tombol hijau "MINTA TOLONG SEKARANG"
+   - Sebutkan 6 angka kode bantuan yang muncul (misal via WA).
+
+2. Di laptop PEMBANTU:
+   - Buka "MalasBangun.exe" -> pilih "2. BANTU"
+   - Klik tombol "Pindah ke Internet" di bagian atas
+   - Ketik 6 angka kode bantuan -> klik "MULAI MEMBANTU LAYAR"
+   - Selesai!
+
+Untuk berhenti kapan saja:
+- Klik tombol merah "BERHENTI BERBAGI LAYAR" atau tekan
+  tombol ESC di keyboard.
 
 -------------------------------------------------------------
 CATATAN PENTING SAAT PERTAMA KALI MEMBUKA DI WINDOWS
@@ -46,11 +52,8 @@ CATATAN PENTING SAAT PERTAMA KALI MEMBUKA DI WINDOWS
 1. Jika muncul kotak biru "Windows protected your PC"
    (SmartScreen):
    Klik "More info" -> lalu klik "Run anyway".
-   (Muncul karena aplikasi buatan mandiri belum memakai
-   sertifikat digital berbayar.)
 
 2. Jika muncul jendela "Windows Defender Firewall" saat
    pembantu memilih menu "2. BANTU":
-   Centang "Private networks" lalu klik "Allow access"
-   supaya laptop lain di Wi-Fi rumah bisa terhubung.
+   Centang "Private networks" lalu klik "Allow access".
 =============================================================
